@@ -1,0 +1,16 @@
+{
+  "id": "/",
+  "name": "MISTERFIX — Service Marketplace",
+  "short_name": "MISTERFIX",
+  "description": "Cari tukang dan tempah perkhidmatan pembaikan.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f3f6fb",
+  "theme_color": "#10243a",
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png"}
+  ]
+}
