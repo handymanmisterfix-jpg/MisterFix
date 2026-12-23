@@ -161,7 +161,7 @@ const d=new Date();d.setDate(d.getDate()+1);$('#quoteDate').value=d.toISOString(
   const {data:offers,error:offerErr}=await client.from('job_offers').select('id,job_id,technician_id,price,scheduled_at,message,created_at').in('job_id',ids).order('created_at',{ascending:false});
   if(offerErr){box.innerHTML='<p class="auth-error">Permintaan berjaya dimuatkan tetapi quotation gagal dimuatkan: '+escapeHtml(offerErr.message)+'</p>';return}
   const techIds=[...new Set((offers||[]).map(o=>o.technician_id))]; let profiles=[];
-  if(techIds.length){const {data,error:profileErr}=await client.from('profiles').select('id,full_name,phone').in('id',techIds);if(!profileErr)profiles=data||[]}
+  if(techIds.length){const {data,error:profileErr}=await client.rpc('get_technician_public_names',{p_technician_ids:techIds});if(!profileErr)profiles=data||[];else console.warn('Nama juruteknik tidak dapat dimuatkan:',profileErr.message)}
   const profileMap=Object.fromEntries(profiles.map(x=>[x.id,x]));
   const statusLabel={new:'Menunggu quotation',accepted:'Quotation diterima',in_progress:'Kerja sedang dijalankan',completed:'Kerja selesai',cancelled:'Dibatalkan'};
   const proofLinks={};
