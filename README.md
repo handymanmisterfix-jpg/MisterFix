@@ -27,3 +27,4 @@ Pakej ini **belum** menghasilkan fail Android `.aab` atau iOS `.ipa`, dan belum 
 - Komisen platform: 10%
 - Bahagian penyedia servis: 90% (daripada nilai kerja yang layak; tertakluk kepada terma transaksi dan caj payment gateway)
 - Peranan demo: Customer, Technician, Admin
+GitHub connected to Vercel - MISTERFIX deployment test.
