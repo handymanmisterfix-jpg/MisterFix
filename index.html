@@ -121,9 +121,24 @@ const d=new Date();d.setDate(d.getDate()+1);$('#quoteDate').value=d.toISOString(
  async function loadChatJobs(){
   if(!activeUser||!['customer','technician'].includes(activeProfile?.role))return;
   const col=activeProfile.role==='customer'?'customer_id':'technician_id';
-  const {data,error}=await client.from('jobs').select('id,service,status,scheduled_at,quoted_price,location').eq(col,activeUser.id).not('technician_id','is',null).not('scheduled_at','is',null).in('status',['accepted','in_progress','completed']).order('updated_at',{ascending:false}).limit(100);
-  const sel=$id('chatJobSelect');if(error){sel.innerHTML='<option value="">Gagal memuatkan job</option>';$id('chatStatus').textContent=error.message;return}
-  sel.innerHTML='<option value="">Pilih Job ID</option>'+(data||[]).map(j=>'<option value="'+j.id+'">'+jobRef(j.id)+' · '+escapeHtml(j.service)+' · '+escapeHtml(j.status)+'</option>').join('');
+  const sel=$id('chatJobSelect');
+  sel.innerHTML='<option value="">Memuatkan tugasan...</option>';
+  // Use created_at (present in the jobs schema) rather than updated_at, which
+  // may not exist in older project schemas. Do not require scheduled_at here:
+  // the assigned job should still appear; contact details remain protected by RPC/RLS.
+  const {data,error}=await client.from('jobs')
+    .select('id,service,status,scheduled_at,quoted_price,location,created_at')
+    .eq(col,activeUser.id)
+    .not('technician_id','is',null)
+    .in('status',['accepted','in_progress','completed'])
+    .order('created_at',{ascending:false})
+    .limit(100);
+  if(error){sel.innerHTML='<option value="">Gagal memuatkan job</option>';$id('chatStatus').textContent='Ralat memuatkan senarai job: '+error.message;return}
+  const jobs=data||[];
+  sel.innerHTML='<option value="">Pilih Job ID ('+jobs.length+')</option>'+
+    jobs.map(j=>'<option value="'+j.id+'">'+jobRef(j.id)+' · '+escapeHtml(j.service||'Servis')+' · '+escapeHtml(j.status)+'</option>').join('');
+  if(!jobs.length){$id('chatStatus').textContent='Tiada job yang ditugaskan kepada akaun ini. Sahkan akaun log masuk dan technician_id/customer_id job.';}
+  else {$id('chatStatus').textContent=jobs.length+' tugasan tersedia untuk mesej.';}
  }
  async function loadChatMessages(){
   if(!selectedChatJob||!activeUser)return;
