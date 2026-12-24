@@ -158,20 +158,32 @@ const d=new Date();d.setDate(d.getDate()+1);$('#quoteDate').value=d.toISOString(
   ensureUnreadBadges();
   document.querySelectorAll('.tabs button[data-view="messages"] .unread-badge').forEach(b=>{b.textContent=count>99?'99+':String(count);b.hidden=!count;});
  }
+ const unreadByJob={};
+ function isChatActuallyVisible(){return document.visibilityState==='visible'&&document.querySelector('.tabs button[data-view="messages"].active')!==null&&$id('messages')?.classList.contains('active')}
  async function refreshUnreadCount(){
   if(!activeUser||!['customer','technician'].includes(activeProfile?.role))return;
   const jobs=chatJobsForUnread||[];let total=0;
   for(const job of jobs){
    const lastRead=localStorage.getItem(unreadStorageKey(job.id))||'1970-01-01T00:00:00.000Z';
-   const {data,error}=await client.from('job_chat_messages').select('id').eq('job_id',job.id).neq('sender_id',activeUser.id).gt('created_at',lastRead).limit(200);
-   if(!error)total+=(data||[]).length;
+   const {data,error}=await client.from('job_chat_messages').select('id,created_at').eq('job_id',job.id).neq('sender_id',activeUser.id).gt('created_at',lastRead).order('created_at',{ascending:true}).limit(200);
+   const count=error?0:(data||[]).length;unreadByJob[job.id]=count;total+=count;
+  }
+  // Keep a separate unread marker on each active Job option, not only on the main tab.
+  const sel=$id('chatJobSelect');if(sel&&chatJobsForUnread.length){
+   const current=sel.value;
+   sel.querySelectorAll('option[data-job-id]').forEach(opt=>{
+    const job=chatJobsForUnread.find(j=>j.id===opt.dataset.jobId);if(!job)return;
+    const count=unreadByJob[job.id]||0;const when=job.scheduled_at?new Date(job.scheduled_at).toLocaleString('ms-MY'):'Masa belum ditetapkan';const where=job.location||'Lokasi belum dinyatakan';const state=job.status==='in_progress'?'Dalam Proses':'Diterima';
+    opt.textContent=jobRef(job.id)+' · '+(job.service||'Servis')+' · '+state+' · '+where+' · '+when+(count?'  🔴 '+count+' belum dibaca':'');
+   });if(current)sel.value=current;
   }
   setUnreadBadge(total);
  }
  function markChatRead(jobId,messages){
-  if(!jobId)return;
-  const newest=(messages||[]).reduce((v,m)=>m.created_at>v?m.created_at:v,'');
-  if(newest)localStorage.setItem(unreadStorageKey(jobId),newest);
+  // A background tab or a hidden/minimized phone must never mark messages as read.
+  if(!jobId||!isChatActuallyVisible()||selectedChatJob!==jobId)return;
+  const newestIncoming=(messages||[]).filter(m=>m.sender_id!==activeUser.id).reduce((v,m)=>m.created_at>v?m.created_at:v,'');
+  if(newestIncoming)localStorage.setItem(unreadStorageKey(jobId),newestIncoming);
   refreshUnreadCount();
  }
  function jobRef(id){return 'JOB-'+String(id).slice(0,8).toUpperCase()}
@@ -184,7 +196,7 @@ const d=new Date();d.setDate(d.getDate()+1);$('#quoteDate').value=d.toISOString(
   const {data,error}=await client.from('jobs').select('id,service,status,scheduled_at,quoted_price,location,created_at').eq(col,activeUser.id).not('technician_id','is',null).in('status',['accepted','in_progress']).order('created_at',{ascending:false}).limit(100);
   if(error){sel.innerHTML='<option value="">Gagal memuatkan job</option>';$id('chatStatus').textContent='Ralat memuatkan senarai job: '+error.message;return}
   const jobs=data||[]; chatJobsForUnread=jobs; ensureUnreadBadges(); refreshUnreadCount();
-  sel.innerHTML='<option value="">Pilih Job Aktif ('+jobs.length+')</option>'+jobs.map(j=>{const when=j.scheduled_at?new Date(j.scheduled_at).toLocaleString('ms-MY'):'Masa belum ditetapkan';const where=j.location||'Lokasi belum dinyatakan';const state=j.status==='in_progress'?'Dalam Proses':'Diterima';return '<option value="'+j.id+'">'+jobRef(j.id)+' · '+escapeHtml(j.service||'Servis')+' · '+state+' · '+escapeHtml(where)+' · '+escapeHtml(when)+'</option>'}).join('');
+  sel.innerHTML='<option value="">Pilih Job Aktif ('+jobs.length+')</option>'+jobs.map(j=>{const when=j.scheduled_at?new Date(j.scheduled_at).toLocaleString('ms-MY'):'Masa belum ditetapkan';const where=j.location||'Lokasi belum dinyatakan';const state=j.status==='in_progress'?'Dalam Proses':'Diterima';return '<option data-job-id="'+j.id+'" value="'+j.id+'">'+jobRef(j.id)+' · '+escapeHtml(j.service||'Servis')+' · '+state+' · '+escapeHtml(where)+' · '+escapeHtml(when)+'</option>'}).join('');
   if(selectedChatJob&&jobs.some(j=>j.id===selectedChatJob)){sel.value=selectedChatJob;setChatComposerEnabled(true)}else{sel.value='';setChatComposerEnabled(false)}
   $id('chatStatus').textContent=jobs.length?jobs.length+' tugasan aktif tersedia. Pilih Job ID sebelum menghantar mesej.':'Tiada tugasan aktif. Untuk isu job yang selesai, gunakan Aduan & Maklum Balas.';
   if(selectedChatJob&&!jobs.some(j=>j.id===selectedChatJob)){selectedChatJob=null;selectedChatJobRecord=null;if(chatPoll)clearInterval(chatPoll);sel.value='';$id('chatMessages').innerHTML='<p class="muted">Pilih tugasan aktif untuk memaparkan perbualan.</p>';$id('chatContact').textContent='Pilih tugasan untuk melihat maklumat hubungan.';}
