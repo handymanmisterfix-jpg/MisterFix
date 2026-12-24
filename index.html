@@ -163,8 +163,11 @@ const d=new Date();d.setDate(d.getDate()+1);$('#quoteDate').value=d.toISOString(
  async function loadChatContact(){
   if(!selectedChatJob)return;
   const {data,error}=await client.rpc('get_job_chat_contact',{p_job_id:selectedChatJob});const box=$id('chatContact');
-  if(error||!data){box.textContent='Maklumat hubungan belum tersedia. Pastikan temujanji telah disahkan. '+(error?.message||'');return}
-  const name=escapeHtml(data.full_name||'Pengguna MISTERFIX'),phone=String(data.phone||'');
+  if(error){box.textContent='Maklumat hubungan belum tersedia. Pastikan temujanji telah disahkan. '+(error.message||'');return}
+  // RETURNS TABLE RPC responses are arrays, even when only one participant is returned.
+  const contact=Array.isArray(data)?data[0]:data;
+  if(!contact){box.textContent='Maklumat hubungan belum tersedia. Pastikan temujanji telah disahkan.';return}
+  const name=escapeHtml(contact.full_name||'Pengguna MISTERFIX'),phone=String(contact.phone||'').trim();
   if(!phone){box.innerHTML='<strong>'+name+'</strong><br>Nombor telefon belum didaftarkan.';return}
   const tel=phone.replace(/[^0-9+]/g,''),wa=phone.replace(/[^0-9]/g,'').replace(/^0/,'60');
   box.innerHTML='<strong>'+name+'</strong><br>Telefon: '+escapeHtml(phone)+'<div class="row" style="margin-top:8px"><a class="btn primary" href="tel:'+escapeHtml(tel)+'">📞 Hubungi</a><a class="btn light" target="_blank" rel="noopener" href="https://wa.me/'+escapeHtml(wa)+'">💬 WhatsApp</a></div>';
