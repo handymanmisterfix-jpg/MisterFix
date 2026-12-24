@@ -106,7 +106,7 @@ function setLanguage(lang){
 }
 document.getElementById('languageSelect').addEventListener('change',e=>setLanguage(e.target.value));
 let selectedService='Aircond',selectedOffer=null,jobPosted=false,activePrice=120;const $=s=>document.querySelector(s);const money=n=>'RM'+Number(n).toFixed(2);
-document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));b.classList.add('active');$('#'+b.dataset.view).classList.add('active');if(b.dataset.view==='messages')loadChatJobs()}));
+document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));b.classList.add('active');$('#'+b.dataset.view).classList.add('active');if(b.dataset.view==='messages'&&window.loadChatJobs)window.loadChatJobs()}));
 document.querySelectorAll('.service').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.service').forEach(x=>x.classList.remove('selected'));b.classList.add('selected');selectedService=b.dataset.service}));
 $('#postJob').onclick=()=>{if(!$('#description').value.trim()){alert('Sila masukkan penerangan ringkas tentang kerja yang diperlukan.');return}jobPosted=true;$('#postMessage').classList.remove('hidden');$('#postMessage').innerHTML='✅ Permintaan <b>'+selectedService+'</b> anda telah disiarkan (simulasi). Tukang berdekatan boleh menghantar tawaran.';$('#jobStatus').textContent='Permintaan disiarkan';$('#offersCard').scrollIntoView({behavior:'smooth',block:'start'})};
 document.querySelectorAll('.chooseOffer').forEach(b=>b.onclick=()=>{if(!jobPosted){alert('Sila siarkan permintaan dahulu.');return}selectedOffer={name:b.dataset.name,price:Number(b.dataset.price)};$('#paySummary').textContent=selectedOffer.name+' · '+selectedService+' · '+money(selectedOffer.price)+' · Esok';$('#payModal').classList.add('show')});
@@ -115,49 +115,6 @@ $('#sendQuote').onclick=()=>{const p=Number($('#quotePrice').value);if(!p||p<=0)
 
 const d=new Date();d.setDate(d.getDate()+1);$('#quoteDate').value=d.toISOString().slice(0,10);
 
- // MISTERFIX Job-linked Message Centre
- let selectedChatJob=null,chatPoll=null;
- function jobRef(id){return 'JOB-'+String(id).slice(0,8).toUpperCase()}
- async function loadChatJobs(){
-  if(!activeUser||!['customer','technician'].includes(activeProfile?.role))return;
-  const col=activeProfile.role==='customer'?'customer_id':'technician_id';
-  const sel=$id('chatJobSelect');
-  sel.innerHTML='<option value="">Memuatkan tugasan...</option>';
-  // Use created_at (present in the jobs schema) rather than updated_at, which
-  // may not exist in older project schemas. Do not require scheduled_at here:
-  // the assigned job should still appear; contact details remain protected by RPC/RLS.
-  const {data,error}=await client.from('jobs')
-    .select('id,service,status,scheduled_at,quoted_price,location,created_at')
-    .eq(col,activeUser.id)
-    .not('technician_id','is',null)
-    .in('status',['accepted','in_progress','completed'])
-    .order('created_at',{ascending:false})
-    .limit(100);
-  if(error){sel.innerHTML='<option value="">Gagal memuatkan job</option>';$id('chatStatus').textContent='Ralat memuatkan senarai job: '+error.message;return}
-  const jobs=data||[];
-  sel.innerHTML='<option value="">Pilih Job ID ('+jobs.length+')</option>'+
-    jobs.map(j=>'<option value="'+j.id+'">'+jobRef(j.id)+' · '+escapeHtml(j.service||'Servis')+' · '+escapeHtml(j.status)+'</option>').join('');
-  if(!jobs.length){$id('chatStatus').textContent='Tiada job yang ditugaskan kepada akaun ini. Sahkan akaun log masuk dan technician_id/customer_id job.';}
-  else {$id('chatStatus').textContent=jobs.length+' tugasan tersedia untuk mesej.';}
- }
- async function loadChatMessages(){
-  if(!selectedChatJob||!activeUser)return;
-  const {data,error}=await client.from('job_chat_messages').select('id,sender_id,sender_role,message,created_at').eq('job_id',selectedChatJob).order('created_at',{ascending:true}).limit(300);
-  const box=$id('chatMessages');if(error){box.innerHTML='<p class="muted">Tidak dapat memuat mesej: '+escapeHtml(error.message)+'</p>';return}
-  box.innerHTML=(data||[]).map(m=>'<div style="display:flex;justify-content:'+(m.sender_id===activeUser.id?'flex-end':'flex-start')+';margin:8px 0"><div style="max-width:85%;padding:9px 12px;border-radius:12px;background:'+(m.sender_id===activeUser.id?'#dcecff':'#fff')+';border:1px solid var(--line)"><div style="font-size:11px;color:#64748b;font-weight:700">'+(m.sender_id===activeUser.id?'Anda':(m.sender_role==='technician'?'Juruteknik':'Pelanggan'))+' · '+escapeHtml(new Date(m.created_at).toLocaleString('ms-MY'))+'</div><div style="white-space:pre-wrap;overflow-wrap:anywhere">'+escapeHtml(m.message)+'</div></div></div>').join('')||'<p class="muted">Belum ada mesej. Mulakan perbualan.</p>';
-  box.scrollTop=box.scrollHeight;
- }
- async function loadChatContact(){
-  if(!selectedChatJob)return;
-  const {data,error}=await client.rpc('get_job_chat_contact',{p_job_id:selectedChatJob});const box=$id('chatContact');
-  if(error||!data){box.textContent='Maklumat hubungan belum tersedia. Pastikan temujanji telah disahkan. '+(error?.message||'');return}
-  const name=escapeHtml(data.full_name||'Pengguna MISTERFIX'),phone=String(data.phone||'');
-  if(!phone){box.innerHTML='<strong>'+name+'</strong><br>Nombor telefon belum didaftarkan.';return}
-  const tel=phone.replace(/[^0-9+]/g,''),wa=phone.replace(/[^0-9]/g,'').replace(/^0/,'60');
-  box.innerHTML='<strong>'+name+'</strong><br>Telefon: '+escapeHtml(phone)+'<div class="row" style="margin-top:8px"><a class="btn primary" href="tel:'+escapeHtml(tel)+'">📞 Hubungi</a><a class="btn light" target="_blank" rel="noopener" href="https://wa.me/'+escapeHtml(wa)+'">💬 WhatsApp</a></div>';
- }
- document.getElementById('chatJobSelect').addEventListener('change',async e=>{selectedChatJob=e.target.value||null;if(chatPoll)clearInterval(chatPoll);if(!selectedChatJob){$id('chatMessages').innerHTML='<p class="muted">Pilih tugasan untuk memaparkan perbualan.</p>';return}await Promise.all([loadChatMessages(),loadChatContact()]);chatPoll=setInterval(loadChatMessages,5000)});
- document.getElementById('chatForm').addEventListener('submit',async e=>{e.preventDefault();if(!selectedChatJob)return;const input=$id('chatMessageInput'),message=input.value.trim();if(!message)return;const btn=$id('chatSend');btn.disabled=true;$id('chatStatus').textContent='Menghantar...';try{const {error}=await client.from('job_chat_messages').insert({job_id:selectedChatJob,sender_id:activeUser.id,sender_role:activeProfile.role,message});if(error)throw error;input.value='';$id('chatStatus').textContent='Mesej dihantar.';await loadChatMessages()}catch(err){$id('chatStatus').textContent='Tidak berjaya menghantar: '+err.message}finally{btn.disabled=false}});
 </script><script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./service-worker.js").catch(console.error));}</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -182,6 +139,39 @@ const d=new Date();d.setDate(d.getDate()+1);$('#quoteDate').value=d.toISOString(
  }
 
  let activeProfile=null,activeUser=null;
+ // Message Centre must live inside this auth scope so it can access client, $id and activeUser.
+ let selectedChatJob=null,chatPoll=null;
+ function jobRef(id){return 'JOB-'+String(id).slice(0,8).toUpperCase()}
+ async function loadChatJobs(){
+  const sel=$id('chatJobSelect');
+  if(!activeUser||!['customer','technician'].includes(activeProfile?.role)){sel.innerHTML='<option value="">Sila log masuk</option>';return}
+  const col=activeProfile.role==='customer'?'customer_id':'technician_id';
+  sel.innerHTML='<option value="">Memuatkan tugasan...</option>';
+  const {data,error}=await client.from('jobs').select('id,service,status,scheduled_at,quoted_price,location,created_at').eq(col,activeUser.id).not('technician_id','is',null).in('status',['accepted','in_progress','completed']).order('created_at',{ascending:false}).limit(100);
+  if(error){sel.innerHTML='<option value="">Gagal memuatkan job</option>';$id('chatStatus').textContent='Ralat memuatkan senarai job: '+error.message;return}
+  const jobs=data||[];
+  sel.innerHTML='<option value="">Pilih Job ID ('+jobs.length+')</option>'+jobs.map(j=>'<option value="'+j.id+'">'+jobRef(j.id)+' · '+escapeHtml(j.service||'Servis')+' · '+escapeHtml(j.status)+'</option>').join('');
+  $id('chatStatus').textContent=jobs.length?jobs.length+' tugasan tersedia untuk mesej.':'Tiada job ditugaskan kepada akaun ini.';
+ }
+ async function loadChatMessages(){
+  if(!selectedChatJob||!activeUser)return;
+  const {data,error}=await client.from('job_chat_messages').select('id,sender_id,sender_role,message,created_at').eq('job_id',selectedChatJob).order('created_at',{ascending:true}).limit(300);
+  const box=$id('chatMessages');if(error){box.innerHTML='<p class="muted">Tidak dapat memuat mesej: '+escapeHtml(error.message)+'</p>';return}
+  box.innerHTML=(data||[]).map(m=>'<div style="display:flex;justify-content:'+(m.sender_id===activeUser.id?'flex-end':'flex-start')+';margin:8px 0"><div style="max-width:85%;padding:9px 12px;border-radius:12px;background:'+(m.sender_id===activeUser.id?'#dcecff':'#fff')+';border:1px solid var(--line)"><div style="font-size:11px;color:#64748b;font-weight:700">'+(m.sender_id===activeUser.id?'Anda':(m.sender_role==='technician'?'Juruteknik':'Pelanggan'))+' · '+escapeHtml(new Date(m.created_at).toLocaleString('ms-MY'))+'</div><div style="white-space:pre-wrap;overflow-wrap:anywhere">'+escapeHtml(m.message)+'</div></div></div>').join('')||'<p class="muted">Belum ada mesej. Mulakan perbualan.</p>';
+  box.scrollTop=box.scrollHeight;
+ }
+ async function loadChatContact(){
+  if(!selectedChatJob)return;
+  const {data,error}=await client.rpc('get_job_chat_contact',{p_job_id:selectedChatJob});const box=$id('chatContact');
+  if(error||!data){box.textContent='Maklumat hubungan belum tersedia. Pastikan temujanji telah disahkan. '+(error?.message||'');return}
+  const name=escapeHtml(data.full_name||'Pengguna MISTERFIX'),phone=String(data.phone||'');
+  if(!phone){box.innerHTML='<strong>'+name+'</strong><br>Nombor telefon belum didaftarkan.';return}
+  const tel=phone.replace(/[^0-9+]/g,''),wa=phone.replace(/[^0-9]/g,'').replace(/^0/,'60');
+  box.innerHTML='<strong>'+name+'</strong><br>Telefon: '+escapeHtml(phone)+'<div class="row" style="margin-top:8px"><a class="btn primary" href="tel:'+escapeHtml(tel)+'">📞 Hubungi</a><a class="btn light" target="_blank" rel="noopener" href="https://wa.me/'+escapeHtml(wa)+'">💬 WhatsApp</a></div>';
+ }
+ $id('chatJobSelect').addEventListener('change',async e=>{selectedChatJob=e.target.value||null;if(chatPoll)clearInterval(chatPoll);if(!selectedChatJob){$id('chatMessages').innerHTML='<p class="muted">Pilih tugasan untuk memaparkan perbualan.</p>';return}await Promise.all([loadChatMessages(),loadChatContact()]);chatPoll=setInterval(loadChatMessages,5000)});
+ $id('chatForm').addEventListener('submit',async e=>{e.preventDefault();if(!selectedChatJob)return;const input=$id('chatMessageInput'),message=input.value.trim();if(!message)return;const btn=$id('chatSend');btn.disabled=true;$id('chatStatus').textContent='Menghantar...';try{const {error}=await client.from('job_chat_messages').insert({job_id:selectedChatJob,sender_id:activeUser.id,sender_role:activeProfile.role,message});if(error)throw error;input.value='';$id('chatStatus').textContent='Mesej dihantar.';await loadChatMessages()}catch(err){$id('chatStatus').textContent='Tidak berjaya menghantar: '+err.message}finally{btn.disabled=false}});
+ window.loadChatJobs=loadChatJobs;
  const statusNames={new:'Baharu',under_review:'Dalam semakan',in_progress:'Dalam tindakan',awaiting_response:'Menunggu maklum balas',resolved:'Selesai',closed:'Ditutup'};
  const typeNames={complaint:'Aduan',feedback:'Maklum balas',support:'Permintaan bantuan'};
  const categoryNames={service:'Kualiti perkhidmatan',technician:'Isu berkaitan tukang',customer:'Isu berkaitan pelanggan',payment:'Bayaran / transaksi',app:'Aplikasi / teknikal',suggestion:'Cadangan penambahbaikan',other:'Lain-lain'};
