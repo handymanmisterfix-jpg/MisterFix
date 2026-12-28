@@ -284,8 +284,59 @@ const translations = {
     ,'Menunggu maklum balas':'Awaiting Feedback'
     ,'Selesai':'Resolved'
     ,'Ditutup':'Closed'
+    ,'Pilih Job Aktif':'Select Active Job'
+    ,'Pilih Job Aktif (':'Select Active Job ('
+    ,'Pilih Job ID dahulu untuk mula menghantar mesej...':'Select a Job ID first to start sending a message...'
+    ,'Apabila permintaan disiarkan, tukang yang berdekatan boleh melihat dan menghantar tawaran.':'When a request is posted, nearby technicians can view it and submit quotes.'
+    ,'tukang':'technicians'
+    ,'Rekod Kerja':'Work Records'
+    ,'Lokasi:':'Location:'
+    ,'Tidak dinyatakan':'Not specified'
+    ,'Ketibaan direkodkan pada':'Arrival recorded at'
+    ,'Sila hubungi juruteknik jika anda tidak berada di lokasi.':'Please contact the technician if you are not at the location.'
+    ,'Bukti kerja:':'Work Evidence:'
+    ,'Sebelum kerja':'Before Work'
+    ,'Selepas kerja':'After Work'
+    ,'Waranti sehingga':'Warranty until'
+    ,'Quotation diterima':'Quotes Received'
+    ,'Dipilih':'Selected'
+    ,'Cadangan:':'Proposed:'
+    ,'Juruteknik belum dipilih':'No technician selected yet'
+    ,'Juruteknik':'Technician'
+    ,'Gambar':'Photo'
+    ,'Masa belum ditetapkan':'Time not scheduled'
+    ,'Pilih tugasan':'Select a job'
+    ,'Pilih Job dahulu':'Select a Job First'
+    ,'Tulis mesej untuk':'Write a message to'
+    ,'Hantar mesej':'Send Message'
+    ,'Memuatkan tugasan...':'Loading jobs...'
+    ,'Pilih tugasan untuk melihat maklumat hubungan.':'Select a job to view contact information.'
+    ,'Pilih tugasan untuk memaparkan perbualan.':'Select a job to display the conversation.'
+    ,'Tiada tugasan aktif.':'No active jobs.'
+    ,'Tugasan aktif':'Active jobs'
+    ,'Mesej Saya':'My Inbox'
+    ,'Pusat Bantuan & Maklum Balas':'Help & Feedback Centre'
+    ,'Hantar perkara baharu':'Submit a New Request'
+    ,'Rekod aduan & maklum balas':'Complaints & Feedback Records'
+    ,'Semua status':'All Statuses'
+    ,'Muat semula':'Refresh'
+    ,'Kualiti perkhidmatan':'Service Quality'
+    ,'Isu berkaitan tukang':'Technician-related Issue'
+    ,'Isu berkaitan pelanggan':'Customer-related Issue'
+    ,'Ringkasan isu atau cadangan':'Brief summary of the issue or suggestion'
+    ,'Terangkan perkara yang berlaku atau cadangan anda...':'Describe what happened or share your suggestion...'
+    ,'Hantar kepada Admin':'Send to Admin'
+    ,'Permintaan berhampiran anda':'Nearby Requests'
+    ,'Peta ilustrasi untuk demonstrasi. GPS dan lokasi langsung belum disambungkan.':'Illustrative map for demo. GPS and live location are not connected yet.'
   }
 };
+function translateText(value){
+  const trimmed=value.trim();
+  if(translations.en[trimmed]) return value.replace(trimmed,translations.en[trimmed]);
+  let out=value;
+  Object.keys(translations.en).filter(key=>key.length>=8).sort((a,b)=>b.length-a.length).forEach(key=>{if(key&&out.includes(key))out=out.split(key).join(translations.en[key]);});
+  return out;
+}
 const originalTextNodes = [];
 const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
 while (walker.nextNode()) originalTextNodes.push({node:walker.currentNode, original:walker.currentNode.nodeValue});
@@ -293,8 +344,8 @@ const originalAttrs=[]; document.querySelectorAll('input,textarea').forEach(el=>
 let currentLanguage='ms';
 function setLanguage(lang){
   currentLanguage=lang;
-  originalTextNodes.forEach(({node,original})=>{let t=original.trim(); if(!t)return; const translated=translations.en[t]; node.nodeValue=lang==='en'&&translated?original.replace(t,translated):original;});
-  originalAttrs.forEach(({el,a,v})=>{el.setAttribute(a,lang==='en'?(translations.en[v]||v):v)});
+  originalTextNodes.forEach(({node,original})=>{node.nodeValue=lang==='en'?translateText(original):original;});
+  originalAttrs.forEach(({el,a,v})=>{el.setAttribute(a,lang==='en'?translateText(v):v)});
   document.documentElement.lang=lang;
 }
 document.getElementById('languageSelect').addEventListener('change',e=>setLanguage(e.target.value));
@@ -310,8 +361,7 @@ function registerDynamicContent(root){
     const original=node.nodeValue;
     originalTextNodes.push({node,original});
     const trimmed=original.trim();
-    const translated=translations.en[trimmed];
-    if(currentLanguage==='en'&&translated) node.nodeValue=original.replace(trimmed,translated);
+    if(currentLanguage==='en') node.nodeValue=translateText(original);
   }
   if(root.nodeType===1 && root.matches && root.matches('input,textarea')){
     if(!trackedAttrElements.has(root)){
@@ -330,6 +380,14 @@ new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(
   if(node.nodeType===1||node.nodeType===11) registerDynamicContent(node);
   else if(node.nodeType===3) registerDynamicContent(node.parentNode||document.body);
 }))).observe(document.body,{childList:true,subtree:true});
+new MutationObserver(records=>records.forEach(record=>{
+  const el=record.target;
+  if(currentLanguage==='en'&&el && (el.matches('input,textarea'))){
+    const value=el.getAttribute('placeholder')||'';
+    const translated=translateText(value);
+    if(translated!==value) el.setAttribute('placeholder',translated);
+  }
+})).observe(document.body,{attributes:true,attributeFilter:['placeholder'],subtree:true});
 let selectedService='Aircond',selectedOffer=null,jobPosted=false,activePrice=120;const $=s=>document.querySelector(s);const money=n=>'RM'+Number(n).toFixed(2);
 const LAST_VIEW_IDLE_MS=30*60*1000; // 30 minit: kekalkan paparan jika pengguna kembali dalam tempoh ini
 function saveLastView(view){try{const role=window.activeRoleForNav;if(!role)return;localStorage.setItem('misterfix_last_view_'+role,view);localStorage.setItem('misterfix_last_view_time_'+role,String(Date.now()))}catch(e){}}
