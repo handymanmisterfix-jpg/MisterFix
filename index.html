@@ -99,19 +99,141 @@ const translations = {
     'Batal':'Cancel','Setuju & bayar (demo)':'Agree & pay (demo)',
     'Sila masukkan penerangan ringkas tentang kerja yang diperlukan.':'Please briefly describe the work required.',
     'Sila siarkan permintaan dahulu.':'Please post a request first.','Sila masukkan harga tawaran yang sah.':'Please enter a valid quote amount.',
-    'Hantar quotation kepada pelanggan':'Send quote to customer'
+    'Hantar quotation kepada pelanggan':'Send quote to customer',
+    'MISTERFIX — Marketplace Prototype':'MISTERFIX — Marketplace Prototype',
+    'Log masuk atau daftar akaun untuk meneruskan.':'Log in or create an account to continue.',
+    'Emel':'Email','Kata laluan':'Password','Nama penuh':'Full name','Nombor telefon':'Phone number',
+    'Jenis akaun':'Account type','Pelanggan':'Customer','Juruteknik / Tukang':'Technician / Service Pro',
+    'Log masuk':'Log in','Daftar akaun':'Create account',
+    'Akaun Founder/Admin tidak boleh didaftarkan secara terbuka. Ia perlu diberikan oleh pemilik sistem melalui Supabase.':'Founder/Admin accounts cannot be registered publicly. They must be assigned by the system owner through Supabase.',
+    'Akaun aktif':'Active account','Log keluar':'Log out',
+    '👤 Profil':'👤 Profile','🔍 Cari Tukang':'🔍 Find a Technician','📅 Job Aktif':'📅 Active Jobs',
+    '📋 Sejarah Kerja':'📋 Work History','✉️ Inbox':'✉️ Inbox','📍 Job Berdekatan':'📍 Nearby Jobs',
+    '📅 Tugasan Aktif':'📅 Active Tasks','📊 Pendapatan & Sejarah':'📊 Earnings & History',
+    '📊 Admin / Founder':'📊 Admin / Founder','🛟 Aduan & Maklum Balas':'🛟 Complaints & Feedback',
+    'Nota prototaip:':'Prototype note:',
+    'Log masuk dan profil disambungkan ke Supabase. Aliran permintaan, quotation dan pembayaran dalam paparan ini masih simulasi dan belum disimpan ke pangkalan data.':'Login and profiles are connected to Supabase. Request, quotation and payment flows in this interface are still simulated and are not saved to the database.',
+    'GAMBAR / VIDEO KEROSAKAN (PILIHAN)':'DAMAGE PHOTOS / VIDEOS (OPTIONAL)','＋ Tambah gambar':'＋ Add photos',
+    '📷 Kamera':'📷 Camera','🎥 Rakam video':'🎥 Record video','Belum ada gambar atau video dipilih.':'No photos or videos selected yet.',
+    'Maksimum 5 media (gambar/video). Gambar sehingga 8 MB dan video sehingga 200 MB setiap satu.':'Maximum 5 media files (photos/videos). Photos up to 8 MB and videos up to 200 MB each.',
+    'ALAMAT PENUH / LOKASI':'FULL ADDRESS / LOCATION','📍 Gunakan lokasi GPS semasa':'📍 Use current GPS location',
+    'Lokasi GPS hanya diambil dengan kebenaran anda.':'Your GPS location will only be accessed with your permission.',
+    'tukang':'technicians','Job Aktif & Temujanji':'Active Jobs & Appointments',
+    'Semak quotation, status kerja dan jadual temujanji anda.':'Review quotations, job status and your appointment schedule.',
+    'Muat semula':'Refresh','Log masuk sebagai pelanggan untuk melihat job aktif.':'Log in as a customer to view active jobs.',
+    'Sejarah Kerja':'Work History','Rekod tugasan yang telah selesai atau dibatalkan.':'Records of completed or cancelled jobs.',
+    'Sejarah kerja akan dipaparkan di sini.':'Your work history will appear here.',
+    'Profil Saya':'My Profile','Maklumat akaun MISTERFIX anda.':'Your MISTERFIX account information.',
+    'Pengguna':'User','Akaun MISTERFIX':'MISTERFIX Account','E-mel:':'Email:','Nombor telefon:':'Phone number:',
+    'Untuk mengemas kini maklumat profil, gunakan tetapan akaun atau hubungi Admin.':'To update your profile information, use your account settings or contact the Admin.',
+    'Tugasan Baharu Berdekatan':'New Nearby Jobs','Permintaan pelanggan dalam radius perkhidmatan anda.':'Customer requests within your service radius.',
+    'Senarai permintaan dan tetapan lokasi berada di dashboard tukang.':'Requests and location settings are available on the technician dashboard.',
+    'Muat semula permintaan':'Refresh requests','Sejarah Kerja & Pendapatan':'Work History & Earnings',
+    'Ringkasan pendapatan bersih selepas Management Fee MISTERFIX.':'Net earnings summary after the MISTERFIX Management Fee.',
+    'Pendapatan akan dikira daripada rekod job yang telah selesai.':'Earnings are calculated from completed job records.',
+    'Ruang kerja tukang':'Technician Workspace','Urus permintaan pelanggan, quotation dan tugasan anda.':'Manage customer requests, quotations and your jobs.',
+    'Lokasi pangkalan & kawasan servis':'Base Location & Service Area',
+    'Tetapkan alamat tetap tempat anda beroperasi. GPS semasa boleh dikemas kini apabila anda online.':'Set your regular operating address. Your current GPS location can be updated when you are online.',
+    'ALAMAT PANGKALAN':'BASE ADDRESS','Simpan lokasi pangkalan':'Save base location','📍 Kemas kini GPS semasa':'📍 Update current GPS location',
+    'RADIUS PERKHIDMATAN':'SERVICE RADIUS','STATUS PENERIMAAN KERJA':'JOB AVAILABILITY STATUS',
+    'Online – terima permintaan':'Online – receive requests','Offline – hentikan notifikasi':'Offline – stop notifications',
+    'Permintaan sebenar pelanggan yang masih menunggu tawaran akan dipaparkan di sini.':'Actual customer requests awaiting quotations will appear here.',
+    'Notifikasi tugasan akan dipaparkan di sini.':'Job notifications will appear here.',
+    'Log masuk sebagai juruteknik untuk melihat permintaan.':'Log in as a technician to view requests.',
+    'JOB DIPILIH':'SELECTED JOB','TARIKH':'DATE','MASA':'TIME','Ringkasan pendapatan':'Earnings Summary',
+    'Pendapatan bersih selepas Management Fee (10%).':'Net earnings after the Management Fee (10%).',
+    'Job selesai':'Completed Jobs','Dalam proses':'In Progress','Rating':'Rating','Tugasan aktif':'Active Jobs',
+    'Tiada tugasan dipilih':'No job selected','Tugasan yang diterima akan dipaparkan di sini.':'Accepted jobs will appear here.',
+    'Maklumat temujanji akan dipaparkan di sini.':'Appointment details will appear here.',
+    'BUKTI SEBELUM KERJA (WAJIB MINIMUM 1 GAMBAR)':'BEFORE-WORK EVIDENCE (AT LEAST 1 PHOTO REQUIRED)',
+    'BUKTI SELEPAS KERJA (WAJIB MINIMUM 1 GAMBAR)':'AFTER-WORK EVIDENCE (AT LEAST 1 PHOTO REQUIRED)',
+    'Belum ada media dipilih.':'No media selected yet.',
+    'Setiap kategori wajib ada sekurang-kurangnya 1 gambar. Maksimum 10 media bagi setiap kategori. Video sehingga 200 MB.':'Each category must contain at least 1 photo. Maximum 10 media files per category. Videos up to 200 MB.',
+    'Mula kerja':'Start Job','Bukti kerja akan disimpan dengan selamat dalam storan MISTERFIX.':'Work evidence will be securely stored in MISTERFIX storage.',
+    'Sejarah kerja saya':'My Work History','Rekod tugasan yang telah selesai atau dibatalkan selepas diterima.':'Records of jobs completed or cancelled after acceptance.',
+    'Semua rekod':'All Records','Selesai':'Completed','Dibatalkan':'Cancelled',
+    'Log masuk sebagai juruteknik untuk melihat sejarah kerja.':'Log in as a technician to view work history.',
+    'Admin dashboard':'Admin Dashboard','Pemantauan operasi marketplace dan Management Fee.':'Marketplace operations and Management Fee monitoring.',
+    'Founder / Admin':'Founder / Admin','Jumlah pengguna':'Total Users','Tukang berdaftar':'Registered Technicians',
+    'Job bulan ini':'Jobs This Month','Nilai transaksi demo':'Demo Transaction Value','Management Fee demo':'Demo Management Fee',
+    'Pemantauan permintaan':'Request Monitoring','Paparan peta ini ialah ilustrasi; bukan data lokasi pengguna sebenar.':'This map is illustrative and does not show actual user-location data.',
+    'Aliran pembayaran (demo)':'Payment Flow (Demo)','Bayaran pelanggan diterima — simulasi':'Customer payment received — simulated',
+    'Tempoh warranty 3 hari':'3-day warranty period','Pelepasan bayaran selepas warranty':'Payment released after warranty',
+    'Sistem sebenar memerlukan payment gateway marketplace, pengesahan transaksi dan proses refund/dispute.':'A live system requires a marketplace payment gateway, transaction verification, and refund/dispute handling.',
+    'Pengurusan Job':'Job Management','Rekod permintaan kerja yang disimpan dalam pangkalan data.':'Records of job requests saved in the database.',
+    'Semua status':'All Statuses','Pending':'Pending','Diterima':'Accepted','Jumlah job':'Total Jobs',
+    'Log masuk sebagai Admin untuk memuatkan rekod.':'Log in as Admin to load records.',
+    'Contoh pecahan satu transaksi':'Example Transaction Breakdown','Harga kerja':'Job Price',
+    'Bayaran tukang (90%)':'Technician Payout (90%)','Mesej Saya':'My Messages',
+    'Perbualan hanya untuk tugasan aktif. Job yang selesai atau dibatalkan perlu dirujuk melalui Aduan & Maklum Balas.':'Conversations are only available for active jobs. Completed or cancelled jobs must be referred through Complaints & Feedback.',
+    'Live chat':'Live Chat','Pilih tugasan':'Select a Job',
+    'Hanya job berstatus Diterima atau Dalam Proses dipaparkan. Job selesai/dibatalkan tidak lagi boleh dihubungi melalui chat.':'Only jobs with Accepted or In Progress status are shown. Completed/cancelled jobs can no longer be contacted through chat.',
+    'JOB / PERBUALAN':'JOB / CONVERSATION','Memuatkan tugasan...':'Loading jobs...',
+    'Pilih tugasan untuk melihat maklumat hubungan.':'Select a job to view contact information.',
+    'Perbualan Job':'Job Conversation','Pilih tugasan untuk memaparkan perbualan.':'Select a job to display the conversation.',
+    'MESEJ':'MESSAGE','Pilih Job dahulu':'Select a Job First',
+    'Pusat Bantuan & Maklum Balas':'Help & Feedback Centre',
+    'Hantar aduan, cadangan penambahbaikan atau permintaan bantuan kepada Admin MISTERFIX.':'Send a complaint, improvement suggestion or support request to the MISTERFIX Admin.',
+    'Sokongan pengguna':'User Support','Hantar perkara baharu':'Submit a New Request','JENIS PERKARA':'REQUEST TYPE',
+    'Aduan / Complaint':'Complaint','Maklum balas / Feedback':'Feedback','Permintaan bantuan / Support request':'Support Request',
+    'KATEGORI':'CATEGORY','Kualiti perkhidmatan':'Service Quality','Isu berkaitan tukang':'Technician-related Issue',
+    'Isu berkaitan pelanggan':'Customer-related Issue','Bayaran / transaksi':'Payment / Transaction',
+    'Aplikasi / teknikal':'Application / Technical','Cadangan penambahbaikan':'Improvement Suggestion','Lain-lain':'Others',
+    'TAJUK':'SUBJECT','PENERANGAN':'DESCRIPTION','Hantar kepada Admin':'Send to Admin',
+    'Rekod aduan & maklum balas':'Complaints & Feedback Records',
+    'Anda boleh menyemak status dan balasan Admin di sini. Admin boleh melihat semua rekod.':'You can check request statuses and Admin replies here. Admin can view all records.',
+    'Baharu':'New','Dalam semakan':'Under Review','Dalam tindakan':'In Progress','Menunggu maklum balas':'Awaiting Feedback',
+    'Ditutup':'Closed','Memuatkan rekod...':'Loading records...',
+    'MisterFix · Prototaip konsep sahaja · Data dan transaksi adalah simulasi':'MisterFix · Concept prototype only · Data and transactions are simulated',
+    'Sahkan tempahan':'Confirm Booking','Pembayaran ini hanya simulasi. Tiada wang sebenar akan dicaj.':'This is a payment simulation. No real money will be charged.',
+    'Batal':'Cancel','Setuju & bayar (demo)':'Agree & Pay (Demo)'
+
   }
 };
 const originalTextNodes = [];
 const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
 while (walker.nextNode()) originalTextNodes.push({node:walker.currentNode, original:walker.currentNode.nodeValue});
 const originalAttrs=[]; document.querySelectorAll('input,textarea').forEach(el=>['placeholder'].forEach(a=>{if(el.hasAttribute(a))originalAttrs.push({el,a,v:el.getAttribute(a)})}));
+let currentLanguage='ms';
 function setLanguage(lang){
+  currentLanguage=lang;
   originalTextNodes.forEach(({node,original})=>{let t=original.trim(); if(!t)return; const translated=translations.en[t]; node.nodeValue=lang==='en'&&translated?original.replace(t,translated):original;});
   originalAttrs.forEach(({el,a,v})=>{el.setAttribute(a,lang==='en'?(translations.en[v]||v):v)});
   document.documentElement.lang=lang;
 }
 document.getElementById('languageSelect').addEventListener('change',e=>setLanguage(e.target.value));
+// Translate text and placeholders added dynamically after the language is changed.
+const trackedTextNodes = new WeakSet(originalTextNodes.map(x=>x.node));
+const trackedAttrElements = new WeakSet(originalAttrs.map(x=>x.el));
+function registerDynamicContent(root){
+  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+  while(walker.nextNode()){
+    const node=walker.currentNode;
+    if(trackedTextNodes.has(node)) continue;
+    trackedTextNodes.add(node);
+    const original=node.nodeValue;
+    originalTextNodes.push({node,original});
+    const trimmed=original.trim();
+    const translated=translations.en[trimmed];
+    if(currentLanguage==='en'&&translated) node.nodeValue=original.replace(trimmed,translated);
+  }
+  if(root.nodeType===1 && root.matches && root.matches('input,textarea')){
+    if(!trackedAttrElements.has(root)){
+      trackedAttrElements.add(root);
+      if(root.hasAttribute('placeholder')) originalAttrs.push({el:root,a:'placeholder',v:root.getAttribute('placeholder')});
+    }
+  }
+  if(root.querySelectorAll) root.querySelectorAll('input,textarea').forEach(el=>{
+    if(!trackedAttrElements.has(el)){
+      trackedAttrElements.add(el);
+      if(el.hasAttribute('placeholder')) originalAttrs.push({el,a:'placeholder',v:el.getAttribute('placeholder')});
+    }
+  });
+}
+new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>{
+  if(node.nodeType===1||node.nodeType===11) registerDynamicContent(node);
+  else if(node.nodeType===3) registerDynamicContent(node.parentNode||document.body);
+}))).observe(document.body,{childList:true,subtree:true});
 let selectedService='Aircond',selectedOffer=null,jobPosted=false,activePrice=120;const $=s=>document.querySelector(s);const money=n=>'RM'+Number(n).toFixed(2);
 const LAST_VIEW_IDLE_MS=30*60*1000; // 30 minit: kekalkan paparan jika pengguna kembali dalam tempoh ini
 function saveLastView(view){try{const role=window.activeRoleForNav;if(!role)return;localStorage.setItem('misterfix_last_view_'+role,view);localStorage.setItem('misterfix_last_view_time_'+role,String(Date.now()))}catch(e){}}
