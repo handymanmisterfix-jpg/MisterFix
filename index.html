@@ -74,7 +74,7 @@ const translations = {
     '2. Ceritakan keperluan anda':'2. Describe what you need','PENERANGAN KEROSAKAN / KERJA':'ISSUE / JOB DESCRIPTION',
     'Contoh: Aircond 1.5HP kurang sejuk dan mengeluarkan bunyi...':'Example: 1.5HP air conditioner is not cooling and making noise...',
     'GAMBAR / VIDEO (DEMO)':'PHOTO / VIDEO (DEMO)','Dalam aplikasi sebenar, gambar/video akan dimuat naik dengan selamat.':'In the live app, photos/videos will be uploaded securely.',
-    'LOKASI':'LOCATION','Alamat / kawasan anda':'Your address / area','📍 Siarkan permintaan pada peta':'📍 Post request on map',
+    'LOKASI':'LOCATION','Alamat / kawasan anda':'Your address / area','No rumah, jalan, taman, bandar dan poskod':'House number, street, neighbourhood, city and postcode','📍 Siarkan permintaan pada peta':'📍 Post request on map',
     'Permintaan berhampiran anda':'Nearby service requests','Peta ilustrasi untuk demonstrasi. GPS dan lokasi langsung belum disambungkan.':'Illustrative map for demo. GPS and live location are not connected yet.',
     'Apabila permintaan disiarkan, tukang yang berdekatan boleh melihat dan menghantar tawaran.':'When a request is posted, nearby pros can view it and send quotes.',
     '3. Tawaran tukang':'3. Professional quotes','Contoh tawaran':'Sample quotes','Pilih':'Select',
@@ -270,7 +270,7 @@ const translations = {
     ,'Bukti kerja:':'Work Evidence:'
     ,'Sebelum kerja':'Before Work'
     ,'Selepas kerja':'After Work'
-    ,'Gambar':'Photo'
+    ,'Gambar':'Photo','Gambar 1':'Photo 1'
     ,'Tiada gambar':'No photos'
     ,'Muat naik':'Upload'
     ,'Pilih fail':'Choose file'
@@ -298,7 +298,7 @@ const translations = {
     ,'Sebelum kerja':'Before Work'
     ,'Selepas kerja':'After Work'
     ,'Waranti sehingga':'Warranty until'
-    ,'Quotation diterima':'Quotes Received'
+    ,'Quotation diterima':'Quotes Received','⚑ Buat aduan tentang job ini':'⚑ Report an issue with this job','Buat aduan tentang job ini':'Report an issue with this job'
     ,'Dipilih':'Selected'
     ,'Cadangan:':'Proposed:'
     ,'Juruteknik belum dipilih':'No technician selected yet'
@@ -335,6 +335,7 @@ function translateText(value){
   if(translations.en[trimmed]) return value.replace(trimmed,translations.en[trimmed]);
   let out=value;
   Object.keys(translations.en).filter(key=>key.length>=8).sort((a,b)=>b.length-a.length).forEach(key=>{if(key&&out.includes(key))out=out.split(key).join(translations.en[key]);});
+  out=out.replace(/Gambar\s+(\d+)/g,'Photo $1');
   return out;
 }
 const originalTextNodes = [];
