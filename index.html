@@ -829,7 +829,8 @@ const d=new Date();d.setDate(d.getDate()+1);$('#quoteDate').value=d.toISOString(
  const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
  const $id=id=>document.getElementById(id); let signupMode=false, selectedTechJobId=null;
  const error=msg=>{$id('authError').textContent=msg||''};
- function setMode(on){signupMode=on;$id('signupFields').hidden=!on;if($id('rememberMeWrap'))$id('rememberMeWrap').hidden=on;if(on&&$id('signupLanguageSelect'))$id('signupLanguageSelect').value=window.misterfixGetLanguage?window.misterfixGetLanguage():'en';$id('authName').required=on;$id('authPhone').required=on;$id('authSubmit').textContent=on?(window.misterfixGetLanguage?.()==='ms'?'Cipta akaun':'Create account'):(window.misterfixGetLanguage?.()==='ms'?'Log masuk':'Log in');$id('toggleSignup').textContent=on?(window.misterfixGetLanguage?.()==='ms'?'Kembali ke log masuk':'Back to login'):(window.misterfixGetLanguage?.()==='ms'?'Daftar akaun':'Create account');$id('authPassword').autocomplete=on?'new-password':'current-password';$id('authPassword').placeholder=on?(window.misterfixGetLanguage?.()==='ms'?'Minimum 8 aksara':'At least 8 characters'):'';error('')}
+ function updateRememberMeLabel(){const label=$id('rememberMeLabel');if(label)label.textContent=window.misterfixGetLanguage?.()==='ms'?'Ingat saya':'Remember me';}
+ function setMode(on){signupMode=on;updateRememberMeLabel();$id('signupFields').hidden=!on;if($id('rememberMeWrap'))$id('rememberMeWrap').hidden=on;if(on&&$id('signupLanguageSelect'))$id('signupLanguageSelect').value=window.misterfixGetLanguage?window.misterfixGetLanguage():'en';$id('authName').required=on;$id('authPhone').required=on;$id('authSubmit').textContent=on?(window.misterfixGetLanguage?.()==='ms'?'Cipta akaun':'Create account'):(window.misterfixGetLanguage?.()==='ms'?'Log masuk':'Log in');$id('toggleSignup').textContent=on?(window.misterfixGetLanguage?.()==='ms'?'Kembali ke log masuk':'Back to login'):(window.misterfixGetLanguage?.()==='ms'?'Daftar akaun':'Create account');$id('authPassword').autocomplete=on?'new-password':'current-password';$id('authPassword').placeholder=on?(window.misterfixGetLanguage?.()==='ms'?'Minimum 8 aksara':'At least 8 characters'):'';error('')}
  // Remember-me stores the email address only; passwords are never stored by MISTERFIX.
  const rememberedEmailKey='misterfix_remembered_email';
  try{const savedEmail=localStorage.getItem(rememberedEmailKey)||'';if(savedEmail){$id('authEmail').value=savedEmail;$id('rememberMe').checked=true;}}catch(_){}
@@ -843,7 +844,8 @@ const d=new Date();d.setDate(d.getDate()+1);$('#quoteDate').value=d.toISOString(
    if($id('rememberMe'))$id('rememberMe').checked=keepEmail&&!!remembered;
  }
  $id('toggleSignup').addEventListener('click',()=>setMode(!signupMode));
- window.addEventListener('misterfix:languagechange',()=>{if(signupMode)setMode(true);else{ $id('authSubmit').textContent=window.misterfixGetLanguage?.()==='ms'?'Log masuk':'Log in';$id('toggleSignup').textContent=window.misterfixGetLanguage?.()==='ms'?'Daftar akaun':'Create account';}});
+ window.addEventListener('misterfix:languagechange',()=>{updateRememberMeLabel();if(signupMode)setMode(true);else{ $id('authSubmit').textContent=window.misterfixGetLanguage?.()==='ms'?'Log masuk':'Log in';$id('toggleSignup').textContent=window.misterfixGetLanguage?.()==='ms'?'Daftar akaun':'Create account';}});
+ updateRememberMeLabel();
  // The language selector remains available throughout the app. Save changes to
  // the signed-in account so the choice follows the user across devices/browsers.
  const accountLanguageSelector=$id('languageSelect');
