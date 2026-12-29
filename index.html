@@ -603,6 +603,24 @@ const translations = {
 // initial page translation pass, so keep their Malay source labels in the
 // central dictionary as well. Database-authored descriptions/replies remain untouched.
 Object.assign(translations.en, {
+  'Pelanggan berdaftar':'Registered Customers',
+  'Customer berdaftar':'Registered Customers',
+  'Klik untuk lihat senarai':'Click to view list',
+  'Senarai juruteknik berdaftar':'Registered Technician List',
+  'Senarai pelanggan berdaftar':'Registered Customer List',
+  'akaun berdaftar. Akaun Admin tidak dipaparkan dalam senarai ini.':'registered accounts. Admin accounts are excluded from this list.',
+  'Cari nama, telefon atau e-mel':'Search name, phone or email',
+  'Cari nama, telefon atau email':'Search name, phone or email',
+  'Muat semula':'Refresh',
+  'Tutup':'Close',
+  'Lihat maklumat akaun':'View Account Details',
+  'Telefon:':'Phone:',
+  'E-mel:':'Email:',
+  'ID:':'ID:',
+  'Nama belum ditetapkan':'Name not set',
+  'Tiada akaun yang sepadan.':'No matching accounts.',
+  'Tidak dapat memuatkan akaun:':'Unable to load accounts:',
+  '. Semak polisi RLS Admin pada jadual profiles.':'. Check the Admin RLS policy on the profiles table.',
   'Status tindakan':'Action Status',
   'Tulis balasan kepada pengguna...':'Write a reply to the user...',
   'Simpan status / hantar balasan':'Save status / send reply',
@@ -1215,8 +1233,8 @@ async function loadCustomerJobs(silent=false){
   if(!selectedRole&&!manager?.dataset.role){if(manager)manager.hidden=true;return;}
   const role=selectedRole||manager?.dataset.role||'customer';
   if(manager){manager.dataset.role=role;manager.hidden=false;}
-  const heading=$id('adminAccountHeading');if(heading)heading.textContent=role==='technician'?'Senarai Technician Berdaftar':'Senarai Customer Berdaftar';
-  const sub=$id('adminAccountSubheading');if(sub)sub.textContent=(role==='technician'?technicianCount:customerCount)+' akaun berdaftar. Akaun Admin tidak dipaparkan dalam senarai ini.';
+  const heading=$id('adminAccountHeading');if(heading)heading.textContent=translateText(role==='technician'?'Senarai juruteknik berdaftar':'Senarai pelanggan berdaftar',currentLanguage);
+  const sub=$id('adminAccountSubheading');if(sub)sub.textContent=(role==='technician'?technicianCount:customerCount)+' '+translateText('akaun berdaftar. Akaun Admin tidak dipaparkan dalam senarai ini.',currentLanguage);
   const detail=$id('adminAccountDetail');if(detail){detail.hidden=true;detail.innerHTML='';}
   function render(){
    const term=($id('adminAccountSearch')?.value||'').trim().toLowerCase();
