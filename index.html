@@ -713,6 +713,10 @@ Object.assign(translations.ms, {
   'No new requests yet.':'Belum ada permintaan baharu.',
   'No records found.':'Tiada rekod dijumpai.',
   'Loading records...':'Sedang memuatkan rekod...',
+  'Memuatkan...':'Loading...',
+  'Sila log masuk dahulu sebelum memuat semula data.':'Please log in before refreshing the data.',
+  'Fungsi ini tidak tersedia untuk peranan akaun anda.':'This function is not available for your account role.',
+  'Tidak berjaya memuat semula data: ':'Unable to refresh data: ',
   'Describe what happened or share your suggestion...':'Terangkan perkara yang berlaku atau cadangan anda...',
   'Brief summary of the issue or suggestion':'Ringkasan isu atau cadangan',
   'Send to Admin':'Hantar kepada Admin',
@@ -1106,12 +1110,12 @@ async function loadCustomerJobs(silent=false){
  // Manual refresh: give visible feedback, preserve scroll position, and report failures instead of silently doing nothing.
  async function runManualRefresh(button,task,allowedRole){
   if(!button)return;
-  if(!activeUser||!activeProfile){alert('Sila log masuk dahulu sebelum memuat semula data.');return}
-  if(allowedRole&&activeProfile.role!==allowedRole){alert('Fungsi ini tidak tersedia untuk peranan akaun anda.');return}
+  if(!activeUser||!activeProfile){alert(translateText('Sila log masuk dahulu sebelum memuat semula data.',currentLanguage));return}
+  if(allowedRole&&activeProfile.role!==allowedRole){alert(translateText('Fungsi ini tidak tersedia untuk peranan akaun anda.',currentLanguage));return}
   if(button.dataset.refreshing==='1')return;
-  const original=button.dataset.originalText||button.textContent.trim();button.dataset.originalText=original;button.dataset.refreshing='1';button.disabled=true;button.setAttribute('aria-busy','true');button.textContent='Memuatkan...';
+  const original=button.dataset.originalText||button.textContent.trim();button.dataset.originalText=original;button.dataset.refreshing='1';button.disabled=true;button.setAttribute('aria-busy','true');button.textContent=translateText('Memuatkan...',currentLanguage);
   try{await preservePagePosition(task);}
-  catch(err){console.error('Manual refresh failed:',err);alert('Tidak berjaya memuat semula data: '+(err?.message||err));}
+  catch(err){console.error('Manual refresh failed:',err);alert(translateText('Tidak berjaya memuat semula data: ',currentLanguage)+(err?.message||err));}
   finally{button.disabled=false;button.removeAttribute('aria-busy');button.dataset.refreshing='0';button.textContent=original;}
  }
  $id('refreshCustomerJobs').addEventListener('click',e=>runManualRefresh(e.currentTarget,()=>loadCustomerJobs(false),'customer'));
