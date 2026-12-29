@@ -834,9 +834,12 @@ const d=new Date();d.setDate(d.getDate()+1);$('#quoteDate').value=d.toISOString(
   if(!incomingUserId || (activeUser?.id && activeUser.id!==incomingUserId)){
     const photoInput=$id('profilePhotoInput'); if(photoInput) photoInput.value='';
     const photoStatus=$id('profilePhotoStatus'); if(photoStatus) photoStatus.textContent='';
+    const usernameInput=$id('accountUsernameInput'); if(usernameInput) usernameInput.value='';
+    const usernameValue=$id('accountUsernameValue'); if(usernameValue) usernameValue.textContent='—';
+    const usernameStatus=$id('accountUsernameStatus'); if(usernameStatus) usernameStatus.textContent='';
   }
-  if(!session){activeUser=null;activeProfile=null;window.misterfixActiveUser=null;document.body.classList.remove('authenticated');return}
-  const {data:profile,error:profileError}=await client.from('profiles').select('full_name,phone,role,avatar_url').eq('id',session.user.id).single();
+  if(!session){activeUser=null;activeProfile=null;window.misterfixActiveUser=null;const usernameInput=$id('accountUsernameInput');if(usernameInput)usernameInput.value='';const usernameValue=$id('accountUsernameValue');if(usernameValue)usernameValue.textContent='—';const usernameStatus=$id('accountUsernameStatus');if(usernameStatus)usernameStatus.textContent='';document.body.classList.remove('authenticated');return}
+  const {data:profile,error:profileError}=await client.from('profiles').select('full_name,phone,role,avatar_url,username').eq('id',session.user.id).single();
   if(profileError||!profile){error('Profil akaun belum tersedia. Pastikan skrip SQL MISTERFIX telah dijalankan di Supabase. '+(profileError?.message||''));await client.auth.signOut();return}
   const role=profile.role; activeProfile=profile; activeUser=session.user; window.misterfixActiveUser=session.user;
   // Each account keeps its own language preference in Supabase Auth user metadata.
