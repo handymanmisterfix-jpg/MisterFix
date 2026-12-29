@@ -829,7 +829,13 @@ const d=new Date();d.setDate(d.getDate()+1);$('#quoteDate').value=d.toISOString(
   catch(saveError){console.warn('Language preference could not be saved:',saveError.message)}
  });
  async function applySession(session){
-  if(!session){document.body.classList.remove('authenticated');return}
+  // Reset browser file selection when a different account signs in.
+  const incomingUserId=session?.user?.id||null;
+  if(!incomingUserId || (activeUser?.id && activeUser.id!==incomingUserId)){
+    const photoInput=$id('profilePhotoInput'); if(photoInput) photoInput.value='';
+    const photoStatus=$id('profilePhotoStatus'); if(photoStatus) photoStatus.textContent='';
+  }
+  if(!session){activeUser=null;activeProfile=null;window.misterfixActiveUser=null;document.body.classList.remove('authenticated');return}
   const {data:profile,error:profileError}=await client.from('profiles').select('full_name,phone,role,avatar_url').eq('id',session.user.id).single();
   if(profileError||!profile){error('Profil akaun belum tersedia. Pastikan skrip SQL MISTERFIX telah dijalankan di Supabase. '+(profileError?.message||''));await client.auth.signOut();return}
   const role=profile.role; activeProfile=profile; activeUser=session.user; window.misterfixActiveUser=session.user;
@@ -1242,6 +1248,7 @@ async function loadCustomerJobs(silent=false){
      const {error:dbErr}=await client.from('profiles').update({avatar_url:avatarUrl}).eq('id',activeUser.id);
      if(dbErr)throw dbErr;
      activeProfile.avatar_url=avatarUrl;renderProfileAvatar(avatarUrl,activeProfile.full_name);
+     input.value='';
      setAccountStatus('profilePhotoStatus','Profile picture updated. Other users can now see it.');
    }catch(e){setAccountStatus('profilePhotoStatus',(e.message||'Could not upload profile picture.')+' Make sure the profile-photos bucket and policies are configured.',true)}
    finally{btn.disabled=false}
@@ -1265,7 +1272,7 @@ $id('requestPhoneOtp')?.addEventListener('click',async()=>{const phone=$id('newP
 $id('verifyPhoneOtp')?.addEventListener('click',async()=>{const phone=$id('newPhoneInput').value.trim().replace(/[\s()-]/g,'');const token=$id('phoneOtpInput').value.trim();if(!token){setAccountStatus('accountPhoneStatus','Enter the OTP code. / Masukkan kod OTP.',true);return}const b=$id('verifyPhoneOtp');b.disabled=true;try{const {data,error:e}=await client.auth.verifyOtp({phone,token,type:'phone_change'});if(e)throw e;const {error:pe}=await client.from('profiles').update({phone}).eq('id',activeUser.id);if(pe)throw pe;activeUser=data.user||activeUser;$id('profilePhone').textContent=phone;$id('phoneOtpArea').hidden=true;$id('phoneOtpInput').value='';setAccountStatus('accountPhoneStatus','Phone number verified and updated. / Nombor telefon berjaya disahkan dan dikemas kini.')}catch(e){setAccountStatus('accountPhoneStatus',(e.message||'Verification failed.')+' / Pengesahan gagal.',true)}finally{b.disabled=false}});
 $id('saveAccountPassword')?.addEventListener('click',async()=>{const password=$id('newAccountPassword').value,confirm=$id('confirmAccountPassword').value;if(password.length<8){setAccountStatus('accountPasswordStatus','Password must contain at least 8 characters.',true);return}if(password!==confirm){setAccountStatus('accountPasswordStatus','The passwords do not match.',true);return}const b=$id('saveAccountPassword');b.disabled=true;try{const {error:e}=await client.auth.updateUser({password});if(e)throw e;$id('newAccountPassword').value='';$id('confirmAccountPassword').value='';setAccountStatus('accountPasswordStatus','Password updated successfully.')}catch(e){setAccountStatus('accountPasswordStatus',e.message||'Could not update password.',true)}finally{b.disabled=false}});
 $id('signOutOtherSessions')?.addEventListener('click',async()=>{const b=$id('signOutOtherSessions');if(!confirm('Sign out all other active sessions for this account?'))return;b.disabled=true;try{const {error:e}=await client.auth.signOut({scope:'others'});if(e)throw e;setAccountStatus('deviceSessionStatus','Other sessions have been signed out, if supported by your Supabase Auth configuration.')}catch(e){setAccountStatus('deviceSessionStatus',e.message||'Could not sign out other sessions.',true)}finally{b.disabled=false}});
-$id('signOutBtn').addEventListener('click',async()=>{const role=activeProfile?.role;clearLastView(role);window.misterfixActiveUser=null;await client.auth.signOut();document.body.classList.remove('authenticated');setMode(false)});
+$id('signOutBtn').addEventListener('click',async()=>{const role=activeProfile?.role;clearLastView(role);const photoInput=$id('profilePhotoInput');if(photoInput)photoInput.value='';const photoStatus=$id('profilePhotoStatus');if(photoStatus)photoStatus.textContent='';activeUser=null;activeProfile=null;window.misterfixActiveUser=null;await client.auth.signOut();document.body.classList.remove('authenticated');setMode(false)});
  client.auth.onAuthStateChange((_event,session)=>{if(session)applySession(session);else document.body.classList.remove('authenticated')});
  client.auth.getSession().then(({data})=>applySession(data.session));
 })();
