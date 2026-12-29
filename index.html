@@ -814,7 +814,7 @@ const d=new Date();d.setDate(d.getDate()+1);$('#quoteDate').value=d.toISOString(
   $id('signedInLabel').textContent=(profile.full_name||session.user.email)+' · '+role.toUpperCase(); $id('profileName').textContent=profile.full_name||'Pengguna';$id('profileRole').textContent=role==='customer'?'Pelanggan':role==='technician'?'Tukang':'Admin';$id('profileEmail').textContent=session.user.email||'—';$id('profilePhone').textContent=profile.phone||'Belum didaftarkan';$id('profileAvatar').textContent=(profile.full_name||'MF').slice(0,2).toUpperCase();
   document.querySelectorAll('.tabs [data-view]').forEach(btn=>{btn.hidden=btn.dataset.role!=='all'&&!btn.dataset.role.split(',').includes(role)}); ensureUnreadBadges();
   if(role==='technician'){const nearby=$id('techNearbySummary');if(nearby&&!nearby.querySelector('#techJobList'))nearby.appendChild($id('techJobList'));} window.activeRoleForNav=role; let preferredView=null,lastViewAt=0;try{preferredView=localStorage.getItem('misterfix_last_view_'+role);lastViewAt=Number(localStorage.getItem('misterfix_last_view_time_'+role)||0);if(!lastViewAt||Date.now()-lastViewAt>LAST_VIEW_IDLE_MS){clearLastView(role);preferredView=null}}catch(e){} const allowedViews=Array.from(document.querySelectorAll('.tabs button')).filter(btn=>!btn.hidden).map(btn=>btn.dataset.view); const restoreView=preferredView&&allowedViews.includes(preferredView)?preferredView:(role==='admin'?'admin':role==='technician'?'technician':'customerActive'); const first=Array.from(document.querySelectorAll('.tabs button')).find(btn=>!btn.hidden&&btn.dataset.view===restoreView);
-  if(first)first.click(); await loadSupport(); if(role==='customer'||role==='technician')await loadChatJobs(); if(role==='admin') await loadAdminJobs(); if(role==='technician'){const th=$id('technicianHistoryCard');if(th&&$id('techHistoryMount'))$id('techHistoryMount').appendChild(th);$id('techNearbySummary').appendChild($id('techJobList'));$id('techNearbyRefresh').onclick=loadTechJobs;await loadTechLocation();await loadTechJobs();await loadTechnicianTasks();if('Notification'in window&&Notification.permission==='default')Notification.requestPermission();startTechNotifications()} if(role==='customer'){ $id('offers').innerHTML='<p class="muted">Quotation sebenar akan dipaparkan di bahagian Permintaan & quotation saya.</p>'; await loadCustomerJobs(); if(window.customerArrivalTimer)clearInterval(window.customerArrivalTimer); window.customerArrivalTimer=setInterval(()=>{const currentView=document.querySelector('.view.active');if(activeUser&&activeProfile?.role==='customer'&&currentView?.id==='customerJobs')preservePagePosition(()=>loadCustomerJobs(true))},60000); }
+  if(first)first.click(); await loadSupport(); if(role==='customer'||role==='technician')await loadChatJobs(); if(role==='admin') await loadAdminJobs(); if(role==='technician'){const th=$id('technicianHistoryCard');if(th&&$id('techHistoryMount'))$id('techHistoryMount').appendChild(th);$id('techNearbySummary').appendChild($id('techJobList'));$id('techNearbyRefresh').onclick=e=>runManualRefresh(e.currentTarget,loadTechJobs,'technician');await loadTechLocation();await loadTechJobs();await loadTechnicianTasks();if('Notification'in window&&Notification.permission==='default')Notification.requestPermission();startTechNotifications()} if(role==='customer'){ $id('offers').innerHTML='<p class="muted">Quotation sebenar akan dipaparkan di bahagian Permintaan & quotation saya.</p>'; await loadCustomerJobs(); if(window.customerArrivalTimer)clearInterval(window.customerArrivalTimer); window.customerArrivalTimer=setInterval(()=>{const currentView=document.querySelector('.view.active');if(activeUser&&activeProfile?.role==='customer'&&currentView?.id==='customerJobs')preservePagePosition(()=>loadCustomerJobs(true))},60000); }
  }
 
  let activeProfile=null,activeUser=null;
@@ -1006,7 +1006,18 @@ async function loadCustomerJobs(silent=false){
  }
  // Delegated handler: covers complaint buttons rendered in both active-job and work-history containers.
  document.addEventListener('click',e=>{const btn=e.target.closest('.complaint-job');if(!btn)return;const jobRef='JOB-'+btn.dataset.jobId.slice(0,8).toUpperCase();$id('supportType').value='complaint';$id('supportCategory').value='technician';$id('supportSubject').value='Aduan berkaitan '+jobRef;$id('supportDescription').value='Rujukan Job: '+jobRef+'\nJenis servis: '+btn.dataset.service+'\nJuruteknik: '+btn.dataset.tech+'\n\nPenerangan aduan: ';document.querySelector('.tabs button[data-view="support"]')?.click();$id('supportDescription').focus()});
- $id('refreshCustomerJobs').addEventListener('click',loadCustomerJobs);
+ // Manual refresh: give visible feedback, preserve scroll position, and report failures instead of silently doing nothing.
+ async function runManualRefresh(button,task,allowedRole){
+  if(!button)return;
+  if(!activeUser||!activeProfile){alert('Sila log masuk dahulu sebelum memuat semula data.');return}
+  if(allowedRole&&activeProfile.role!==allowedRole){alert('Fungsi ini tidak tersedia untuk peranan akaun anda.');return}
+  if(button.dataset.refreshing==='1')return;
+  const original=button.dataset.originalText||button.textContent.trim();button.dataset.originalText=original;button.dataset.refreshing='1';button.disabled=true;button.setAttribute('aria-busy','true');button.textContent='Memuatkan...';
+  try{await preservePagePosition(task);}
+  catch(err){console.error('Manual refresh failed:',err);alert('Tidak berjaya memuat semula data: '+(err?.message||err));}
+  finally{button.disabled=false;button.removeAttribute('aria-busy');button.dataset.refreshing='0';button.textContent=original;}
+ }
+ $id('refreshCustomerJobs').addEventListener('click',e=>runManualRefresh(e.currentTarget,()=>loadCustomerJobs(false),'customer'));
  async function loadTechnicianTasks(){
   if(!activeUser||activeProfile?.role!=='technician')return;
   const {data,error}=await client.from('jobs').select('id,service,description,location,status,quoted_price,scheduled_at,created_at,updated_at,warranty_days,warranty_until').eq('technician_id',activeUser.id).in('status',['accepted','in_progress','completed','cancelled']).order('updated_at',{ascending:false}).limit(200);
@@ -1036,7 +1047,7 @@ async function loadCustomerJobs(silent=false){
   renderTechnicianHistory();
  }
  document.addEventListener('click',e=>{const b=e.target.closest('.technician-report-job');if(!b)return;const ref='JOB-'+b.dataset.jobId.slice(0,8).toUpperCase();$id('supportType').value='support';$id('supportCategory').value='customer';$id('supportSubject').value='Laporan juruteknik: '+ref;$id('supportDescription').value='Rujukan Job: '+ref+'\nJenis servis: '+b.dataset.service+'\nLokasi: '+b.dataset.location+'\nJuruteknik: '+(activeProfile?.full_name||activeUser?.email||'Akaun juruteknik')+'\n\nJenis isu: Pelanggan tiada / tidak dapat dihubungi / lokasi tidak boleh diakses / lain-lain.\nMasa kejadian: '+window.misterfixFormatDateTime(new Date())+'\nPenerangan: ';document.querySelector('[data-view="support"]').click();$id('supportDescription').focus()});
- $id('refreshTechnicianHistory').addEventListener('click',loadTechnicianTasks);
+ $id('refreshTechnicianHistory').addEventListener('click',e=>runManualRefresh(e.currentTarget,loadTechnicianTasks,'technician'));
  $id('technicianHistoryFilter').addEventListener('change',loadTechnicianTasks);
  let technicianHistorySearchTimer; $id('technicianHistorySearch').addEventListener('input',()=>{clearTimeout(technicianHistorySearchTimer);technicianHistorySearchTimer=setTimeout(loadTechnicianTasks,350)});
 
@@ -1111,8 +1122,8 @@ async function loadCustomerJobs(silent=false){
   }
   $id('adminJobFilter').onchange=render;$id('adminJobSearch').oninput=render;render();
  }
- $id('refreshAdminJobs').addEventListener('click',loadAdminJobs);
- $id('refreshTechJobs').addEventListener('click',loadTechJobs);
+ $id('refreshAdminJobs').addEventListener('click',e=>runManualRefresh(e.currentTarget,loadAdminJobs,'admin'));
+ $id('refreshTechJobs').addEventListener('click',e=>runManualRefresh(e.currentTarget,loadTechJobs,'technician'));
  $id('sendQuote').addEventListener('click',async e=>{
   e.stopImmediatePropagation();
   if(!activeUser||activeProfile?.role!=='technician'){alert('Sila log masuk menggunakan akaun Juruteknik.');return}
@@ -1132,7 +1143,7 @@ async function loadCustomerJobs(silent=false){
  $id('saveTechBase').addEventListener('click',async()=>{try{await saveTechLocation()}catch(e){alert('Tidak berjaya menyimpan lokasi: '+e.message)}});
  $id('techRadius').addEventListener('change',async()=>{try{await saveTechLocation()}catch(e){alert(e.message)}});$id('techOnline').addEventListener('change',async()=>{try{await saveTechLocation()}catch(e){alert(e.message)}});
  $id('supportForm').addEventListener('submit',async e=>{e.preventDefault();const btn=$id('supportSubmit'),msg=$id('supportMessage');btn.disabled=true;msg.textContent='Sedang menghantar...';try{const payload={user_id:activeUser.id,user_role:activeProfile.role,type:$id('supportType').value,category:$id('supportCategory').value,subject:$id('supportSubject').value.trim(),description:$id('supportDescription').value.trim()};const {data,error:err}=await client.from('support_tickets').insert(payload).select('reference_no').single();if(err)throw err;msg.textContent='Berjaya dihantar. Nombor rujukan: '+data.reference_no+'.';$id('supportForm').reset();await loadSupport()}catch(e){msg.textContent='Tidak berjaya dihantar: '+e.message}finally{btn.disabled=false}});
- $id('refreshSupport').addEventListener('click',loadSupport);$id('supportFilter').addEventListener('change',loadSupport);
+ $id('refreshSupport').addEventListener('click',e=>runManualRefresh(e.currentTarget,loadSupport));$id('supportFilter').addEventListener('change',()=>preservePagePosition(loadSupport));
  // Simpan permintaan pelanggan sebenar ke Supabase. Handler demo sedia ada dikekalkan sebagai fallback visual.
  $id('postJob').addEventListener('click',async e=>{
   if(!activeUser||activeProfile?.role!=='customer'){e.stopImmediatePropagation();alert('Sila log masuk menggunakan akaun Pelanggan untuk menyiarkan job.');return}
