@@ -1220,7 +1220,7 @@ async function loadCustomerJobs(silent=false){
   // Bukti terkini disimpan satu-per-satu dalam technician_job_proof_media;
   // medan jobs.proof_before_path / proof_after_path hanya menyimpan bukti utama (legacy).
   const {data:proofRows,error:proofRowsErr}=await client.from('technician_job_proof_media').select('proof_type,storage_path,created_at').eq('job_id',job.id).order('created_at',{ascending:true});
-  const cleanStoragePath=(path,bucket)=>String(path||'').trim().replace(/^\/+/, '').replace(new RegExp('^'+bucket.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\/','i'),'');
+  const cleanStoragePath=(path,bucket)=>{let value=String(path||'').trim();if(!value)return '';try{if(/^https?:\/\//i.test(value)){const u=new URL(value);const marker='/storage/v1/object/';const at=u.pathname.toLowerCase().indexOf(marker);if(at>=0){value=decodeURIComponent(u.pathname.slice(at+marker.length));value=value.replace(/^(public|sign|authenticated)\//i,'');}}}catch(e){}value=value.split('?')[0].split('#')[0].replace(/^\/+/, '');const escaped=bucket.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');value=value.replace(new RegExp('^(?:'+escaped+'\\/)+','i'),'');return value;};
   const mediaPaths=mediaPathsRaw.map(path=>cleanStoragePath(path,'job-requests'));
   const beforeProofPaths=(proofRows||[]).filter(x=>x.proof_type==='before'&&x.storage_path).map(x=>cleanStoragePath(x.storage_path,'job-proofs'));
   const afterProofPaths=(proofRows||[]).filter(x=>x.proof_type==='after'&&x.storage_path).map(x=>cleanStoragePath(x.storage_path,'job-proofs'));
