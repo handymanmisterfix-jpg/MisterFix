@@ -1232,7 +1232,7 @@ async function loadCustomerJobs(silent=false){
   box.innerHTML='<div class="stats"><div class="stat"><small>Permintaan menunggu</small><strong>'+activeJobs.length+'</strong></div><div class="stat"><small>Job diterima / berjalan</small><strong>'+ongoingJobs.length+'</strong></div><div class="stat"><small>Temujanji disahkan</small><strong>'+jobs.filter(j=>['accepted','in_progress'].includes(j.status)&&j.scheduled_at).length+'</strong></div></div>'+section('Permintaan Aktif',activeJobs,'Tiada permintaan aktif.')+section('Job Diterima & Dalam Proses',ongoingJobs,'Tiada job diterima atau sedang berjalan.'); if(historyBox)historyBox.innerHTML=section('Rekod Kerja',historyJobs,'Belum ada rekod kerja.');
   for(const panel of box.querySelectorAll('.schedule-customer')){const jobId=panel.dataset.jobId;const job=jobs.find(x=>x.id===jobId);if(!job||!job.technician_id||!['accepted','in_progress'].includes(job.status))continue;const {data:props,error}=await loadScheduleProposals(jobId);if(error){panel.innerHTML='<small class="muted">Jadual: '+escapeHtml(error.message)+'</small>';continue}const pending=props.filter(x=>x.status==='pending');panel.innerHTML='<div class="notice"><strong>Temujanji:</strong> '+(job.scheduled_at?escapeHtml(window.misterfixFormatDateTime(new Date(job.scheduled_at))):'Belum disahkan')+(pending.map(x=>'<div style="margin-top:6px">Cadangan '+(x.proposed_by==='customer'?'anda':'juruteknik')+': <b>'+escapeHtml(window.misterfixFormatDateTime(new Date(x.proposed_at)))+'</b>'+(x.proposed_by!=='customer'?'<button class="btn primary schedule-accept" data-id="'+x.id+'" data-job="'+jobId+'" data-at="'+x.proposed_at+'">Terima</button>':'<span class="tag">Menunggu juruteknik</span>')+'</div>').join(''))+'<button type="button" class="btn schedule-propose-customer" data-job="'+jobId+'">Cadangkan tarikh / masa lain</button></div>';
    panel.querySelector('.schedule-propose-customer').onclick=()=>proposeJobSchedule(jobId,'customer');panel.querySelectorAll('.schedule-accept').forEach(b=>b.onclick=()=>respondScheduleProposal(b.dataset.id,'confirmed',b.dataset.job,b.dataset.at));}
-  box.querySelectorAll('.accept-offer').forEach(btn=>btn.addEventListener('click',async()=>{if(!confirm('Terima quotation ini? Pemilihan ini akan menetapkan juruteknik untuk tugasan.'))return;btn.disabled=true;try{const {error}=await client.rpc('accept_job_offer',{p_offer_id:btn.dataset.offer});if(error)throw error;alert('Quotation berjaya diterima.');await loadCustomerJobs()}catch(e){alert('Tidak berjaya menerima quotation: '+e.message);btn.disabled=false}}));
+  box.querySelectorAll('.accept-offer').forEach(btn=>btn.addEventListener('click',()=>openPaymentCheckout(btn.dataset.offer,btn)));
 
  }
  // Delegated handler: covers complaint buttons rendered in both active-job and work-history containers.
@@ -1648,4 +1648,42 @@ $id('signOutBtn').addEventListener('click',async()=>{const lang=window.misterfix
   document.addEventListener('change',e=>{if(e.target?.id==='languageSelect'||e.target?.id==='signupLanguageSelect')init()});
 })();
 </script>
+
+<style>
+.mf-checkout-backdrop{position:fixed;inset:0;background:rgba(10,20,35,.62);z-index:99999;display:flex;align-items:center;justify-content:center;padding:18px;overflow:auto}
+.mf-checkout{width:min(680px,100%);max-height:92vh;overflow:auto;background:var(--card,#fff);color:var(--text,#172033);border-radius:18px;padding:22px;box-shadow:0 24px 70px rgba(0,0,0,.28)}
+.mf-checkout h2{margin:0 0 6px}.mf-checkout .mf-methods{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
+.mf-checkout .mf-method{border:1px solid var(--border,#d9e0e8);border-radius:12px;padding:13px;display:flex;gap:10px;align-items:center;cursor:pointer}
+.mf-checkout .mf-method:has(input:checked){border-color:var(--primary,#2563eb);background:rgba(37,99,235,.07)}
+.mf-checkout .mf-bank{width:100%;padding:11px;border:1px solid var(--border,#d9e0e8);border-radius:9px;background:var(--surface,#fff);color:inherit}
+.mf-checkout .mf-actions{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:18px}
+.mf-checkout .mf-sandbox{padding:12px;border-radius:10px;background:#fff7df;color:#75520a;border:1px solid #f1d58b;margin:14px 0;font-size:.92rem}
+@media(max-width:520px){.mf-checkout .mf-methods{grid-template-columns:1fr}}
+</style>
+<div id="mfPaymentCheckoutRoot" hidden></div>
+<script>
+(()=>{
+ const root=document.getElementById('mfPaymentCheckoutRoot');
+ const txt=(en,ms)=>((window.misterfixGetLanguage?.()==='ms')?ms:en);
+ let selectedOffer=null, selectedButton=null;
+ window.openPaymentCheckout=async(offerId,button)=>{
+   if(!window.supabase || !window.misterfixGetLanguage){alert('Payment checkout is unavailable.');return}
+   selectedOffer=offerId;selectedButton=button;
+   const sb=window.supabase.createClient('https://rxogmxipxwzkzqlkiwdt.supabase.co','sb_publishable_nU6zBNN3mm7fXnJ5Mx_jNA_KnEWxGYd');
+   const {data:offer,error}=await sb.from('job_offers').select('id,job_id,technician_id,price,scheduled_at,message').eq('id',offerId).single();
+   if(error||!offer){alert(txt('Unable to load quotation details.','Tidak dapat memuatkan butiran quotation.'));return}
+   const {data:job}=await sb.from('jobs').select('id,service,location,scheduled_at').eq('id',offer.job_id).maybeSingle();
+   const fmt=offer.scheduled_at?new Date(offer.scheduled_at).toLocaleString():txt('Not scheduled','Belum dijadualkan');
+   root.hidden=false;
+   root.innerHTML=`<div class="mf-checkout-backdrop" role="presentation"><section class="mf-checkout" role="dialog" aria-modal="true" aria-labelledby="mfCheckoutTitle"><div style="display:flex;justify-content:space-between;gap:12px;align-items:start"><div><h2 id="mfCheckoutTitle">${txt('Secure checkout','Pembayaran selamat')}</h2><p class="muted">${txt('Review your quotation and select a payment method.','Semak quotation dan pilih kaedah pembayaran.')}</p></div><button type="button" class="btn" id="mfCheckoutClose">${txt('Close','Tutup')}</button></div><div class="card" style="padding:14px;margin-top:12px"><div><strong>${txt('Job','Kerja')}:</strong> JOB-${String(offer.job_id).slice(0,8).toUpperCase()}</div><div><strong>${txt('Service','Perkhidmatan')}:</strong> ${esc(job?.service||'')}</div><div><strong>${txt('Location','Lokasi')}:</strong> ${esc(job?.location||'')}</div><div><strong>${txt('Appointment','Temujanji')}:</strong> ${esc(fmt)}</div><hr><div style="display:flex;justify-content:space-between;font-size:1.15rem"><strong>${txt('Total to pay','Jumlah perlu dibayar')}</strong><strong>RM${Number(offer.price).toFixed(2)}</strong></div></div><h3 style="margin:18px 0 6px">${txt('Choose payment method','Pilih kaedah pembayaran')}</h3><div class="mf-methods"><label class="mf-method"><input type="radio" name="mfPayMethod" value="fpx" checked> <span><b>Online Banking (FPX)</b><small class="muted" style="display:block">${txt('Select your bank on the gateway page','Pilih bank pada halaman gateway')}</small></span></label><label class="mf-method"><input type="radio" name="mfPayMethod" value="duitnow"> <span><b>DuitNow QR</b><small class="muted" style="display:block">${txt('Scan to pay','Imbas untuk membayar')}</small></span></label><label class="mf-method"><input type="radio" name="mfPayMethod" value="card"> <span><b>${txt('Debit / Credit Card','Kad Debit / Kredit')}</b><small class="muted" style="display:block">Visa / Mastercard</small></span></label><label class="mf-method"><input type="radio" name="mfPayMethod" value="ewallet"> <span><b>E-wallet</b><small class="muted" style="display:block">${txt('Available wallets depend on gateway','E-wallet tertakluk kepada gateway')}</small></span></label></div><div class="mf-sandbox"><strong>${txt('TEST / SANDBOX PREVIEW','PAPARAN UJIAN / SANDBOX')}</strong><br>${txt('Billplz account approval and API integration are still pending. No money will be charged, no payment is recorded, and this screen cannot confirm or lock the booking.','Kelulusan akaun Billplz dan integrasi API masih belum selesai. Tiada wang dicaj, tiada pembayaran direkodkan dan paparan ini tidak boleh mengesahkan atau mengunci tempahan.')}</div><div class="mf-actions"><button type="button" class="btn" id="mfCheckoutCancel">${txt('Cancel','Batal')}</button><button type="button" class="btn primary" id="mfCheckoutContinue">${txt('Continue to payment (not active)','Teruskan pembayaran (belum aktif)')}</button></div><p id="mfCheckoutStatus" class="muted" role="status" style="margin-top:12px"></p></section></div>`;
+   const close=()=>{root.hidden=true;root.innerHTML=''};
+   root.querySelector('#mfCheckoutClose').onclick=close;root.querySelector('#mfCheckoutCancel').onclick=close;
+   root.querySelector('#mfCheckoutContinue').onclick=()=>{root.querySelector('#mfCheckoutStatus').textContent=txt('Payment gateway is not connected yet. Your quotation remains unconfirmed; the appointment is not locked. Please try again after MISTERFIX activates the payment gateway.','Payment gateway belum disambungkan. Quotation anda masih belum disahkan dan temujanji belum dikunci. Sila cuba semula selepas MISTERFIX mengaktifkan payment gateway.');};
+   root.querySelector('.mf-checkout-backdrop').addEventListener('click',e=>{if(e.target===e.currentTarget)close()});
+   root.querySelector('#mfCheckoutClose').focus();
+ };
+ function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+})();
+</script>
+
 </body></html>
