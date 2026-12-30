@@ -23,6 +23,12 @@ body:not(.authenticated) .app{display:none}body.authenticated .auth-gate{display
 /* Shopee-inspired account & security layout */
 .account-shell{max-width:760px;margin:0 auto;background:#f5f5f5;border:1px solid #ececec;border-radius:10px;overflow:hidden}.account-group-label{padding:13px 18px 9px;color:#777;font-size:13px;font-weight:600}.account-list{background:#fff;margin-bottom:14px}.account-row{width:100%;min-height:56px;padding:14px 18px;border:0;border-bottom:1px solid #eee;background:#fff;display:flex;align-items:center;gap:12px;text-align:left;color:#222;font:inherit;cursor:pointer}.account-row:last-child{border-bottom:0}.account-row>span:first-child{flex:1}.account-value{color:#555;font-size:14px;max-width:48%;overflow-wrap:anywhere}.account-arrow{font-size:25px;line-height:1;color:#999}.account-row-static{cursor:default}.account-row-static small{display:block;color:#888;font-size:12px;margin-top:3px}.account-row[data-account-panel="activityDetails"]>span:first-child,.account-row[data-account-panel="devicesDetails"]>span:first-child{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:5px;min-width:0}.account-row[data-account-panel="activityDetails"]>span:first-child b,.account-row[data-account-panel="devicesDetails"]>span:first-child b{display:block;line-height:1.35}.account-row[data-account-panel="activityDetails"]>span:first-child small,.account-row[data-account-panel="devicesDetails"]>span:first-child small{display:block;color:#888;font-size:12px;line-height:1.4;margin:0;font-weight:400}.account-panel{display:none;background:#fafafa;padding:16px 18px 18px;border-bottom:1px solid #eee}.account-panel.open{display:block}.account-identity{display:flex;align-items:center;gap:12px;padding:3px 0 14px;border-bottom:1px solid #e8e8e8;margin-bottom:12px}.account-identity strong,.account-identity small{display:block}.account-identity small{color:#888;margin-top:3px}.account-field{margin:12px 0}.account-field label{display:block;font-size:13px;font-weight:700;margin-bottom:7px;color:#333}.account-field input{width:100%;padding:12px;border:1px solid #d8d8d8;border-radius:6px;background:#fff;color:#222;font:inherit}.account-field small{display:block;color:#888;font-size:12px;margin-top:6px}.account-static{padding:11px 12px;background:#f0f0f0;border-radius:6px;color:#555}.account-panel .btn{border-radius:6px}.account-footnote{padding:0 18px 14px;margin:0}@media(max-width:600px){.account-shell{border-radius:0;margin:0 -15px}.account-row{min-height:55px;padding:13px 15px}.account-panel{padding:14px 15px}}
  .admin-stat-link{font:inherit;text-align:left;cursor:pointer;border:0;background:rgba(255,255,255,.55);color:inherit;border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:7px}.admin-stat-link:hover{box-shadow:0 0 0 2px rgba(37,99,235,.25)}.admin-stat-link:focus-visible{outline:3px solid #2563eb;outline-offset:2px}
+
+/* Accessible password visibility toggle */
+.password-toggle-wrap{position:relative;width:100%;display:block}
+.password-toggle-wrap>input{width:100%!important;padding-right:82px!important}
+.password-visibility-toggle{position:absolute;right:7px;top:50%;transform:translateY(-50%);border:0;border-radius:7px;background:#edf3fb;color:#31516f;font-size:12px;font-weight:700;min-width:58px;height:30px;cursor:pointer;padding:0 9px}
+.password-visibility-toggle:hover,.password-visibility-toggle:focus-visible{background:#dceafe;color:#1769e0;outline:2px solid #1769e0;outline-offset:1px}
 </style></head>
 <body><section class="auth-gate" id="authGate"><div class="auth-card"><div style="display:flex;justify-content:flex-end;margin-bottom:12px"><label for="authLanguageSelect" style="margin:0 8px 0 0;align-self:center">Language</label><select id="authLanguageSelect" aria-label="Language" style="width:auto;padding:8px;border:1px solid #cbd5e1;border-radius:8px"><option value="en">English</option><option value="ms">Bahasa Melayu</option></select></div><h1>MISTERFIX</h1><p>Log masuk atau daftar akaun untuk meneruskan.</p>
 <form id="authForm"><label for="authEmail">Emel</label><input id="authEmail" type="email" autocomplete="email" required>
@@ -1492,6 +1498,27 @@ $id('signOutBtn').addEventListener('click',async()=>{const lang=window.misterfix
   }
 });
  client.auth.getSession().then(({data})=>applySession(data.session));
+})();
+</script>
+
+<script>
+// Add a text-based show/hide control to every password field.
+(function(){
+  function language(){return window.misterfixGetLanguage?window.misterfixGetLanguage():(document.documentElement.lang==='ms'?'ms':'en')}
+  function addToggle(input){
+    if(input.dataset.visibilityToggle==='ready')return;
+    input.dataset.visibilityToggle='ready';
+    const wrap=document.createElement('span');wrap.className='password-toggle-wrap';
+    input.parentNode.insertBefore(wrap,input);wrap.appendChild(input);
+    const button=document.createElement('button');button.type='button';button.className='password-visibility-toggle';
+    button.setAttribute('aria-pressed','false');
+    const update=()=>{const shown=input.type==='text';const label=shown?(language()==='ms'?'Sembunyi':'Hide'):(language()==='ms'?'Papar':'Show');button.textContent=label;button.setAttribute('aria-label',shown?(language()==='ms'?'Sembunyikan kata laluan':'Hide password'):(language()==='ms'?'Paparkan kata laluan':'Show password'));button.setAttribute('aria-pressed',String(shown));};
+    button.addEventListener('click',()=>{const start=input.selectionStart,end=input.selectionEnd;input.type=input.type==='password'?'text':'password';update();input.focus();try{if(start!==null&&end!==null)input.setSelectionRange(start,end)}catch(_){}});
+    wrap.appendChild(button);update();
+  }
+  function init(){document.querySelectorAll('input[type=\"password\"]').forEach(addToggle)}
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+  document.addEventListener('change',e=>{if(e.target?.id==='languageSelect'||e.target?.id==='signupLanguageSelect')init()});
 })();
 </script>
 </body></html>
