@@ -1007,13 +1007,27 @@ new MutationObserver(records=>records.forEach(record=>{
 setLanguage(initialLanguage);
 let selectedService='Aircond',selectedOffer=null,jobPosted=false,activePrice=120;const $=s=>document.querySelector(s);const money=n=>'RM'+Number(n).toFixed(2);
 const LAST_VIEW_IDLE_MS=30*60*1000; // 30 minit: kekalkan paparan jika pengguna kembali dalam tempoh ini
-function saveLastView(view){try{const role=window.activeRoleForNav;if(!role)return;localStorage.setItem('misterfix_last_view_'+role,view);localStorage.setItem('misterfix_last_view_time_'+role,String(Date.now()))}catch(e){}}
-function clearLastView(role){try{if(!role)return;localStorage.removeItem('misterfix_last_view_'+role);localStorage.removeItem('misterfix_last_view_time_'+role);localStorage.removeItem('misterfix_scroll_'+role)}catch(e){}}
+function saveLastView(view){try{const role=window.activeRoleForNav;if(!role||!view)return;localStorage.setItem('misterfix_last_view_'+role,view);localStorage.setItem('misterfix_last_view_time_'+role,String(Date.now()))}catch(e){}}
+function clearLastView(role){
+  try{
+    if(!role)return;
+    const prefixes=['misterfix_scroll_v3_'+role+'_','misterfix_scroll_'+role+'_'];
+    [localStorage,sessionStorage].forEach(store=>{
+      store.removeItem('misterfix_last_view_'+role);
+      store.removeItem('misterfix_last_view_time_'+role);
+      store.removeItem('misterfix_scroll_'+role);
+      const remove=[];
+      for(let i=0;i<store.length;i++){const key=store.key(i);if(key&&prefixes.some(prefix=>key.startsWith(prefix)))remove.push(key);}
+      remove.forEach(key=>store.removeItem(key));
+    });
+  }catch(e){}
+}
 function getScrollStateKey(role,view){return 'misterfix_scroll_v3_'+role+'_'+view;}
 function getScrollableElements(root){
-  const scope=root||document;
-  return [...scope.querySelectorAll('*')].filter(el=>{
-    const st=getComputedStyle(el);return /(auto|scroll)/.test(st.overflowY+' '+st.overflowX) && (el.scrollHeight>el.clientHeight+4 || el.scrollWidth>el.clientWidth+4);
+  if(!root)return [];
+  return [...root.querySelectorAll('*')].filter(el=>{
+    const st=getComputedStyle(el);
+    return /(auto|scroll)/.test(st.overflowY+' '+st.overflowX) && (el.scrollHeight>el.clientHeight+4 || el.scrollWidth>el.clientWidth+4);
   });
 }
 function saveCurrentViewScroll(){
@@ -1021,57 +1035,126 @@ function saveCurrentViewScroll(){
     const role=window.activeRoleForNav,view=document.querySelector('.view.active')?.id;
     if(!role||!view||!document.body.classList.contains('authenticated'))return;
     const root=document.getElementById(view);
-    const containers=getScrollableElements(root).map((el,i)=>({selector:el.id?'#'+CSS.escape(el.id):null,cls:typeof el.className==='string'?el.className.split(/\s+/).filter(Boolean).slice(0,3):[],index:i,top:el.scrollTop,left:el.scrollLeft}));
+    const containers=getScrollableElements(root).map((el,i)=>({
+      selector:el.id?'#'+CSS.escape(el.id):null,
+      cls:typeof el.className==='string'?el.className.split(/\s+/).filter(Boolean).slice(0,3):[],
+      index:i,top:el.scrollTop,left:el.scrollLeft
+    }));
     const state={x:window.scrollX,y:window.scrollY,containers,at:Date.now(),view,role};
     const value=JSON.stringify(state),key=getScrollStateKey(role,view);
     localStorage.setItem(key,value);sessionStorage.setItem(key,value);
-    // Maintain the legacy key for compatibility with existing saved positions.
-    localStorage.setItem('misterfix_scroll_'+role+'_'+view,value);sessionStorage.setItem('misterfix_scroll_'+role+'_'+view,value);
+    localStorage.setItem('misterfix_scroll_'+role+'_'+view,value);
+    sessionStorage.setItem('misterfix_scroll_'+role+'_'+view,value);
   }catch(e){}
 }
-function restoreViewScroll(role,view,options={}){
+let scrollSaveTimer=null,lastImmediateScrollWrite=0;
+let restoreGeneration=0,restoreTimers=[],restoreUserCancelHandler=null,resumeDebounceTimer=null;
+function cancelPendingScrollRestore(){
+  restoreGeneration++;
+  restoreTimers.forEach(clearTimeout);restoreTimers=[];
+  if(restoreUserCancelHandler){
+    ['wheel','touchstart','pointerdown','keydown'].forEach(evt=>window.removeEventListener(evt,restoreUserCancelHandler,true));
+    restoreUserCancelHandler=null;
+  }
+}
+function restoreViewScroll(role,view){
   try{
     if(!role||!view)return;
     const raw=localStorage.getItem(getScrollStateKey(role,view))||sessionStorage.getItem(getScrollStateKey(role,view))||sessionStorage.getItem('misterfix_scroll_'+role+'_'+view)||localStorage.getItem('misterfix_scroll_'+role+'_'+view);
     if(!raw)return;
     const saved=JSON.parse(raw),targetY=Math.max(0,Number(saved.y)||0),targetX=Math.max(0,Number(saved.x)||0);
-    if(Date.now()-Number(saved.at||0)>LAST_VIEW_IDLE_MS)return;
-    let attempts=0,observer=null;
+    if(!saved.at||Date.now()-Number(saved.at)>LAST_VIEW_IDLE_MS)return;
+    cancelPendingScrollRestore();
+    const generation=restoreGeneration;
+    let userMoved=false,attempt=0;
+    restoreUserCancelHandler=()=>{userMoved=true;cancelPendingScrollRestore();};
+    ['wheel','touchstart','pointerdown','keydown'].forEach(evt=>window.addEventListener(evt,restoreUserCancelHandler,{capture:true,passive:true,once:true}));
     const restore=()=>{
-      if(!document.body.classList.contains('authenticated')||document.querySelector('.view.active')?.id!==view)return;
+      if(generation!==restoreGeneration||userMoved||!document.body.classList.contains('authenticated'))return;
+      if(document.querySelector('.view.active')?.id!==view)return;
       window.scrollTo({left:targetX,top:targetY,behavior:'instant'});
-      const root=document.getElementById(view),els=getScrollableElements(root);
+      const root=document.getElementById(view),current=getScrollableElements(root);
       (saved.containers||[]).forEach(item=>{
         let el=item.selector?document.querySelector(item.selector):null;
-        if(!el&&root){const candidates=getScrollableElements(root);el=candidates[item.index]||candidates.find(x=>item.cls?.every(c=>x.classList.contains(c)));}
-        if(el){el.scrollTop=item.top||0;el.scrollLeft=item.left||0;}
+        if(!el&&root)el=current[item.index]||current.find(x=>item.cls?.length&&item.cls.every(c=>x.classList.contains(c)));
+        if(el){el.scrollTop=Number(item.top)||0;el.scrollLeft=Number(item.left)||0;}
       });
-      attempts++;
+      attempt++;
       const windowOk=Math.abs(window.scrollY-targetY)<5;
-      const containersOk=(saved.containers||[]).every(item=>{let el=item.selector?document.querySelector(item.selector):null;if(!el&&root)el=getScrollableElements(root)[item.index];return !el||Math.abs(el.scrollTop-(item.top||0))<5;});
-      if(windowOk&&containersOk){if(observer)observer.disconnect();return;}
-      if(attempts<80)setTimeout(restore,150);
+      const containersOk=(saved.containers||[]).every(item=>{
+        let el=item.selector?document.querySelector(item.selector):null;
+        if(!el&&root)el=getScrollableElements(root)[item.index];
+        return !el||Math.abs(el.scrollTop-(Number(item.top)||0))<5;
+      });
+      if((windowOk&&containersOk)||attempt>=6){
+        restoreTimers.forEach(clearTimeout);restoreTimers=[];
+        if(restoreUserCancelHandler){['wheel','touchstart','pointerdown','keydown'].forEach(evt=>window.removeEventListener(evt,restoreUserCancelHandler,true));restoreUserCancelHandler=null;}
+        return;
+      }
+      restoreTimers.push(setTimeout(restore,220));
     };
-    requestAnimationFrame(()=>requestAnimationFrame(restore));
-    const root=document.getElementById(view)||document.body;
-    observer=new MutationObserver(()=>{if(attempts<80)requestAnimationFrame(restore)});
-    observer.observe(root,{childList:true,subtree:true,attributes:true});
-    setTimeout(()=>observer&&observer.disconnect(),12000);
+    restoreTimers.push(setTimeout(()=>requestAnimationFrame(()=>requestAnimationFrame(restore)),80));
   }catch(e){}
 }
-let scrollSaveTimer=null;
-function scheduleScrollSave(){if(scrollSaveTimer)clearTimeout(scrollSaveTimer);scrollSaveTimer=setTimeout(saveCurrentViewScroll,80);}
+function scheduleScrollSave(){
+  const now=Date.now();
+  if(now-lastImmediateScrollWrite>250){lastImmediateScrollWrite=now;saveCurrentViewScroll();}
+  if(scrollSaveTimer)clearTimeout(scrollSaveTimer);
+  scrollSaveTimer=setTimeout(()=>{scrollSaveTimer=null;saveCurrentViewScroll();},180);
+}
+function persistActiveViewAndScroll(){
+  if(scrollSaveTimer){clearTimeout(scrollSaveTimer);scrollSaveTimer=null;}
+  const role=window.activeRoleForNav,view=document.querySelector('.view.active')?.id;
+  if(role&&view)saveLastView(view);
+  saveCurrentViewScroll();
+}
+function resumeActiveViewScroll(){
+  if(resumeDebounceTimer)clearTimeout(resumeDebounceTimer);
+  resumeDebounceTimer=setTimeout(()=>{
+    resumeDebounceTimer=null;
+    const role=window.activeRoleForNav,view=document.querySelector('.view.active')?.id;
+    if(role&&view)restoreViewScroll(role,view);
+  },180);
+}
+// Navigation stores each page's own position and restores it once when revisited.
+(function installMisterfixNavigation(){
+  const nav=document.querySelector('.tabs');if(!nav||nav.dataset.scrollNavigationReady==='1')return;
+  nav.dataset.scrollNavigationReady='1';
+  nav.addEventListener('click',event=>{
+    const button=event.target.closest('button[data-view]');
+    if(!button||button.hidden)return;
+    const targetId=button.dataset.view,target=document.getElementById(targetId);
+    if(!target)return;
+    const current=document.querySelector('.view.active');
+    if(current?.id===targetId)return;
+    saveCurrentViewScroll();
+    if(current)current.classList.remove('active');
+    document.querySelectorAll('.tabs button[data-view]').forEach(item=>item.classList.toggle('active',item===button));
+    target.classList.add('active');
+    saveLastView(targetId);
+    cancelPendingScrollRestore();
+    // A new page starts at its own saved position; pages without a saved state start at top.
+    requestAnimationFrame(()=>{
+      const role=window.activeRoleForNav;
+      if(role)restoreViewScroll(role,targetId);
+      else window.scrollTo({top:0,left:0,behavior:'instant'});
+    });
+  });
+})();
 window.addEventListener('scroll',scheduleScrollSave,{passive:true,capture:true});
 document.addEventListener('scroll',scheduleScrollSave,{passive:true,capture:true});
 ['wheel','touchmove','touchend','pointerup','keyup'].forEach(evt=>window.addEventListener(evt,scheduleScrollSave,{passive:true,capture:true}));
-// Save synchronously when the app is backgrounded/minimized; mobile browsers may freeze JS immediately.
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){if(scrollSaveTimer)clearTimeout(scrollSaveTimer);saveCurrentViewScroll();}else{const role=window.activeRoleForNav,view=document.querySelector('.view.active')?.id;if(role&&view){restoreViewScroll(role,view,{resume:true});setTimeout(()=>restoreViewScroll(role,view,{resume:true}),250);setTimeout(()=>restoreViewScroll(role,view,{resume:true}),900);}}});
-['pagehide','beforeunload','freeze'].forEach(evt=>window.addEventListener(evt,()=>{if(scrollSaveTimer)clearTimeout(scrollSaveTimer);saveCurrentViewScroll();},{capture:true}));
-window.addEventListener('pageshow',()=>{const role=window.activeRoleForNav,view=document.querySelector('.view.active')?.id;if(role&&view)restoreViewScroll(role,view,{resume:true});});
-window.addEventListener('focus',()=>{const role=window.activeRoleForNav,view=document.querySelector('.view.active')?.id;if(role&&view)restoreViewScroll(role,view,{resume:true});});
-document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{const currentView=document.querySelector('.view.active')?.id;const nextView=b.dataset.view;/* Do not overwrite a saved scroll position with the browser's temporary zero scroll when the app resumes and reselects the same view. */if(currentView&&currentView!==nextView)saveCurrentViewScroll();document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));b.classList.add('active');$('#'+nextView).classList.add('active');saveLastView(nextView);if(nextView==='messages'&&window.loadChatJobs)window.loadChatJobs();restoreViewScroll(window.activeRoleForNav,nextView)}));
-// Aktiviti pengguna mengemas kini masa terakhir; masa tidur/ditutup tetap dikira sebagai tidak aktif.
-['pointerdown','keydown','touchstart'].forEach(evt=>window.addEventListener(evt,()=>{try{const role=window.activeRoleForNav;if(role&&document.body.classList.contains('authenticated'))localStorage.setItem('misterfix_last_view_time_'+role,String(Date.now()))}catch(e){}},{passive:true}));
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='hidden')persistActiveViewAndScroll();
+  else resumeActiveViewScroll();
+});
+['pagehide','beforeunload','freeze'].forEach(evt=>window.addEventListener(evt,persistActiveViewAndScroll,{capture:true}));
+window.addEventListener('pageshow',resumeActiveViewScroll);
+window.addEventListener('focus',resumeActiveViewScroll);
+window.addEventListener('resume',resumeActiveViewScroll);
+['pointerdown','keydown','touchstart'].forEach(evt=>window.addEventListener(evt,()=>{
+  try{const role=window.activeRoleForNav;if(role&&document.body.classList.contains('authenticated'))localStorage.setItem('misterfix_last_view_time_'+role,String(Date.now()));}catch(e){}
+},{passive:true}));
 document.querySelectorAll('.service').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.service').forEach(x=>x.classList.remove('selected'));b.classList.add('selected');selectedService=b.dataset.service}));
 $('#postJob').onclick=()=>{if(!$('#description').value.trim()){alert('Sila masukkan penerangan ringkas tentang kerja yang diperlukan.');return}jobPosted=true;$('#postMessage').classList.remove('hidden');$('#postMessage').innerHTML='✅ Permintaan <b>'+selectedService+'</b> anda telah disiarkan (simulasi). Tukang berdekatan boleh menghantar tawaran.';$('#jobStatus').textContent='Permintaan disiarkan';$('#offersCard').scrollIntoView({behavior:'smooth',block:'start'})};
 document.querySelectorAll('.chooseOffer').forEach(b=>b.onclick=()=>{if(!jobPosted){alert('Sila siarkan permintaan dahulu.');return}selectedOffer={name:b.dataset.name,price:Number(b.dataset.price)};$('#paySummary').textContent=selectedOffer.name+' · '+selectedService+' · '+money(selectedOffer.price)+' · Esok';$('#payModal').classList.add('show')});
@@ -1121,16 +1204,19 @@ const d=new Date();d.setDate(d.getDate()+1);$('#quoteDate').value=d.toISOString(
   catch(saveError){console.warn('Language preference could not be saved:',saveError.message)}
  });
  async function applySession(session){
-  // Reset browser file selection when a different account signs in.
   const incomingUserId=session?.user?.id||null;
-  if(!incomingUserId || (activeUser?.id && activeUser.id!==incomingUserId)){
+  if(!incomingUserId){window.__misterfixSessionApplyingUserId=null;window.__misterfixSessionAppliedUserId=null;cancelPendingScrollRestore();activeUser=null;activeProfile=null;window.misterfixActiveUser=null;document.body.classList.remove('authenticated');return}
+  if(window.__misterfixSessionApplyingUserId===incomingUserId)return;
+  if(window.__misterfixSessionAppliedUserId===incomingUserId&&document.body.classList.contains('authenticated'))return;
+  window.__misterfixSessionApplyingUserId=incomingUserId;
+  // Reset browser file selection when a different account signs in.
+  if(activeUser?.id && activeUser.id!==incomingUserId){
     const photoInput=$id('profilePhotoInput'); if(photoInput) photoInput.value='';
     const photoStatus=$id('profilePhotoStatus'); if(photoStatus) photoStatus.textContent='';
     const usernameInput=$id('accountUsernameInput'); if(usernameInput) usernameInput.value='';
     const usernameValue=$id('accountUsernameValue'); if(usernameValue) usernameValue.textContent='—';
     const usernameStatus=$id('accountUsernameStatus'); if(usernameStatus) usernameStatus.textContent='';
   }
-  if(!session){activeUser=null;activeProfile=null;window.misterfixActiveUser=null;const usernameInput=$id('accountUsernameInput');if(usernameInput)usernameInput.value='';const usernameValue=$id('accountUsernameValue');if(usernameValue)usernameValue.textContent='—';const usernameStatus=$id('accountUsernameStatus');if(usernameStatus)usernameStatus.textContent='';document.body.classList.remove('authenticated');return}
   const {data:profile,error:profileError}=await client.from('profiles').select('full_name,phone,role,avatar_url,username,address,office_address').eq('id',session.user.id).single();
   if(profileError||!profile){error('Profil akaun belum tersedia. Pastikan skrip SQL MISTERFIX telah dijalankan di Supabase. '+(profileError?.message||''));await client.auth.signOut();return}
   const role=profile.role; activeProfile=profile; activeUser=session.user; window.misterfixActiveUser=session.user;
@@ -1148,9 +1234,11 @@ const d=new Date();d.setDate(d.getDate()+1);$('#quoteDate').value=d.toISOString(
 if($id('accountCreatedAt'))$id('accountCreatedAt').textContent=window.misterfixFormatDateTime(session.user.created_at)||'—';if($id('accountLastSignIn'))$id('accountLastSignIn').textContent=window.misterfixFormatDateTime(session.user.last_sign_in_at)||'—';if($id('currentDeviceInfo'))$id('currentDeviceInfo').textContent=(navigator.userAgentData?.platform||navigator.platform||'This device')+' · '+(new Date().toLocaleString());
   document.querySelectorAll('.tabs [data-view]').forEach(btn=>{btn.hidden=btn.dataset.role!=='all'&&!btn.dataset.role.split(',').includes(role)}); ensureUnreadBadges();
   if(role==='technician'){const nearby=$id('techNearbySummary');if(nearby&&!nearby.querySelector('#techJobList'))nearby.appendChild($id('techJobList'));} window.activeRoleForNav=role; let preferredView=null,lastViewAt=0;try{preferredView=localStorage.getItem('misterfix_last_view_'+role);lastViewAt=Number(localStorage.getItem('misterfix_last_view_time_'+role)||0);if(!lastViewAt||Date.now()-lastViewAt>LAST_VIEW_IDLE_MS){clearLastView(role);preferredView=null}}catch(e){} const allowedViews=Array.from(document.querySelectorAll('.tabs button')).filter(btn=>!btn.hidden).map(btn=>btn.dataset.view); const restoreView=preferredView&&allowedViews.includes(preferredView)?preferredView:(role==='admin'?'admin':role==='technician'?'technician':'customerActive'); const first=Array.from(document.querySelectorAll('.tabs button')).find(btn=>!btn.hidden&&btn.dataset.view===restoreView);
-  if(first)first.click(); await loadSupport(); if(role==='customer'||role==='technician')await loadChatJobs(); if(role==='admin'){await loadAdminJobs();await loadAdminAccounts();} if(role==='technician'){const th=$id('technicianHistoryCard');if(th&&$id('techHistoryMount'))$id('techHistoryMount').appendChild(th);$id('techNearbySummary').appendChild($id('techJobList'));$id('techNearbyRefresh').onclick=e=>runManualRefresh(e.currentTarget,loadTechJobs,'technician');await loadTechLocation();await loadTechJobs();await loadTechnicianTasks();if('Notification'in window&&Notification.permission==='default')Notification.requestPermission();startTechNotifications()} if(role==='customer'){ $id('offers').innerHTML='<p class="muted">Quotation sebenar akan dipaparkan di bahagian Permintaan & quotation saya.</p>'; await loadCustomerJobs(); if(preferredView&&allowedViews.includes(preferredView))restoreViewScroll(role,preferredView,{afterData:true}); if(window.customerArrivalTimer)clearInterval(window.customerArrivalTimer); window.customerArrivalTimer=setInterval(()=>{const currentView=document.querySelector('.view.active');if(activeUser&&activeProfile?.role==='customer'&&currentView?.id==='customerJobs')preservePagePosition(()=>loadCustomerJobs(true))},60000); }
-  // Restore the previous scroll position only after the selected view and its data have loaded.
+  if(first)first.click(); await loadSupport(); if(role==='customer'||role==='technician')await loadChatJobs(); if(role==='admin'){await loadAdminJobs();await loadAdminAccounts();} if(role==='technician'){const th=$id('technicianHistoryCard');if(th&&$id('techHistoryMount'))$id('techHistoryMount').appendChild(th);$id('techNearbySummary').appendChild($id('techJobList'));$id('techNearbyRefresh').onclick=e=>runManualRefresh(e.currentTarget,loadTechJobs,'technician');await loadTechLocation();await loadTechJobs();await loadTechnicianTasks();if('Notification'in window&&Notification.permission==='default')Notification.requestPermission();startTechNotifications()} if(role==='customer'){ $id('offers').innerHTML='<p class="muted">Quotation sebenar akan dipaparkan di bahagian Permintaan & quotation saya.</p>'; await loadCustomerJobs(); if(window.customerArrivalTimer)clearInterval(window.customerArrivalTimer); window.customerArrivalTimer=setInterval(()=>{const currentView=document.querySelector('.view.active');if(activeUser&&activeProfile?.role==='customer'&&currentView?.id==='customerJobs')preservePagePosition(()=>loadCustomerJobs(true))},60000); }
+  // Restore once after the selected view and role-specific data have loaded.
   if(preferredView&&allowedViews.includes(preferredView))restoreViewScroll(role,preferredView);
+  window.__misterfixSessionAppliedUserId=incomingUserId;
+  window.__misterfixSessionApplyingUserId=null;
  }
 
  let activeProfile=null,activeUser=null;
@@ -1717,7 +1805,7 @@ $id('saveAccountPassword')?.addEventListener('click',async()=>{const currentPass
 $id('forgotAccountPassword')?.addEventListener('click',()=>{const panel=$id('accountForgotPasswordPanel');panel.hidden=!panel.hidden;$id('accountResetEmail').value='';$id('accountResetStatus').textContent='';});
 $id('sendAccountResetLink')?.addEventListener('click',async()=>{const email=$id('accountResetEmail').value.trim(),status=$id('accountResetStatus'),b=$id('sendAccountResetLink');const lang=window.misterfixGetLanguage?window.misterfixGetLanguage():'en';const msg=(en,ms)=>lang==='ms'?ms:en;status.textContent='';if(!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){status.textContent=msg('Enter a valid email address.','Masukkan alamat e-mel yang sah.');return}b.disabled=true;try{const redirectTo=location.origin+location.pathname;const {error:e}=await client.auth.resetPasswordForEmail(email,{redirectTo});if(e)throw e;status.textContent=msg('If this email is registered, a password reset link has been sent. Please check your inbox.','Jika e-mel ini berdaftar, pautan tetapan semula kata laluan telah dihantar. Sila semak peti masuk anda.');}catch(e){status.textContent=e.message||msg('Could not send the reset email.','Tidak dapat menghantar e-mel tetapan semula.');}finally{b.disabled=false}});
 $id('signOutOtherSessions')?.addEventListener('click',async()=>{const b=$id('signOutOtherSessions');if(!confirm('Sign out all other active sessions for this account?'))return;b.disabled=true;try{const {error:e}=await client.auth.signOut({scope:'others'});if(e)throw e;setAccountStatus('deviceSessionStatus','Other sessions have been signed out, if supported by your Supabase Auth configuration.')}catch(e){setAccountStatus('deviceSessionStatus',e.message||'Could not sign out other sessions.',true)}finally{b.disabled=false}});
-$id('signOutBtn').addEventListener('click',async()=>{const lang=window.misterfixGetLanguage?window.misterfixGetLanguage():'en';const confirmMessage=lang==='ms'?'Adakah anda pasti mahu log keluar daripada akaun MISTERFIX?':'Are you sure you want to log out of your MISTERFIX account?';if(!window.confirm(confirmMessage))return;const role=activeProfile?.role;clearLastView(role);const photoInput=$id('profilePhotoInput');if(photoInput)photoInput.value='';const photoStatus=$id('profilePhotoStatus');if(photoStatus)photoStatus.textContent='';activeUser=null;activeProfile=null;window.misterfixActiveUser=null;const {error}=await client.auth.signOut();if(error){alert(lang==='ms'?'Log keluar gagal. Sila cuba lagi.':'Log out failed. Please try again.');return}clearLoginFieldsAfterLogout();document.body.classList.remove('authenticated');setMode(false)});
+$id('signOutBtn').addEventListener('click',async()=>{const lang=window.misterfixGetLanguage?window.misterfixGetLanguage():'en';const confirmMessage=lang==='ms'?'Adakah anda pasti mahu log keluar daripada akaun MISTERFIX?':'Are you sure you want to log out of your MISTERFIX account?';if(!window.confirm(confirmMessage))return;const role=activeProfile?.role;const photoInput=$id('profilePhotoInput');if(photoInput)photoInput.value='';const photoStatus=$id('profilePhotoStatus');if(photoStatus)photoStatus.textContent='';activeUser=null;activeProfile=null;window.misterfixActiveUser=null;const {error}=await client.auth.signOut();if(error){alert(lang==='ms'?'Log keluar gagal. Sila cuba lagi.':'Log out failed. Please try again.');return}clearLastView(role);window.__misterfixSessionAppliedUserId=null;window.__misterfixSessionApplyingUserId=null;cancelPendingScrollRestore();clearLoginFieldsAfterLogout();document.body.classList.remove('authenticated');setMode(false)});
  client.auth.onAuthStateChange((event,session)=>{
   if(session)applySession(session);else document.body.classList.remove('authenticated');
   if(session?.user && (event==='SIGNED_IN'||event==='USER_UPDATED')){
